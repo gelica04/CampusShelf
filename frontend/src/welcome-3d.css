@@ -1,0 +1,49 @@
+/* CampusShelf animated 3D welcome — loaded only by App.jsx */
+.welcome3d-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:rgba(47,27,47,.82);backdrop-filter:blur(15px);overflow-y:auto}
+.welcome3d-panel{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:min(1150px,100%);min-height:min(680px,90vh);overflow:hidden;border-radius:32px;background:linear-gradient(120deg,#fff8f0 6%,#ffe7d9 57%,#f8d5cf 100%);box-shadow:0 25px 100px rgba(19,10,28,.45);color:#382039}
+.welcome3d-light{position:absolute;z-index:-1;border-radius:50%;pointer-events:none;filter:blur(12px)}
+.welcome3d-light-one{width:360px;height:360px;background:rgba(255,255,255,.75);top:-210px;left:-130px}
+.welcome3d-light-two{width:410px;height:410px;background:rgba(229,159,145,.32);bottom:-220px;right:-90px}
+.welcome3d-copy{position:relative;z-index:3;padding:clamp(30px,5vw,75px)}
+.welcome3d-eyebrow{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.2em;font-weight:800;color:#bf705f;margin:0 0 25px}
+.welcome3d-copy h1{font-family:'DM Serif Display',Georgia,serif;font-size:clamp(49px,5.2vw,83px);font-weight:400;line-height:1.06;letter-spacing:-.04em;margin:0 0 24px;color:#3d233b}
+.welcome3d-copy h1 em{color:#c97a69;font-weight:400}
+.welcome3d-description{max-width:380px;color:#7c6774;font-size:16px;line-height:1.8;margin:0 0 32px}
+.welcome3d-enter{display:inline-flex;align-items:center;justify-content:center;gap:18px;border:0;border-radius:15px;padding:18px 24px;background:#3e233d;color:#fff9f4;font:700 15px 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 12px 28px rgba(60,35,61,.2);transition:transform .2s,background .2s}
+.welcome3d-enter:hover{transform:translateY(-3px);background:#65405e}
+.welcome3d-enter:focus-visible{outline:3px solid #ce7862;outline-offset:4px}
+.welcome3d-note{font-size:10px;letter-spacing:.16em;font-weight:700;color:#a27f88;margin:34px 0 0}
+.welcome3d-stage{height:590px;position:relative;perspective:1200px;transform-style:preserve-3d;min-width:0}
+.welcome3d-ring{position:absolute;border:1px solid rgba(255,255,255,.72);border-radius:50%;transform:rotateX(14deg);pointer-events:none}
+.welcome3d-ring-one{width:430px;height:430px;top:64px;left:4%}.welcome3d-ring-two{width:325px;height:325px;top:120px;left:13%;border-style:dashed}
+.welcome3d-book{--thickness:28px;position:absolute;width:225px;height:322px;border-radius:3px 13px 12px 3px;transform-style:preserve-3d;transform-origin:left center;animation:welcome3d-float 5s ease-in-out infinite;filter:drop-shadow(14px 19px 17px rgba(49,32,51,.25))}
+.welcome3d-book::before{content:'';position:absolute;top:10px;right:-20px;width:24px;height:calc(100% - 19px);background:repeating-linear-gradient(180deg,#fffdf0 0 3px,#d9c8b6 4px 5px);transform:skewY(-14deg);box-shadow:5px 5px 0 #b9a799;border-radius:0 3px 6px 0}
+.welcome3d-book::after{content:'';position:absolute;left:4px;right:-17px;bottom:-16px;height:19px;background:linear-gradient(#fffbed,#b9a995);transform:skewX(-55deg);transform-origin:top left;border-radius:0 0 6px 5px}
+.welcome3d-spine{position:absolute;z-index:2;left:-28px;top:0;width:30px;height:100%;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;letter-spacing:.25em;font-size:8px;font-weight:800;color:#fff6e6;background:rgba(26,14,32,.33);border-radius:8px 0 0 6px}
+.welcome3d-cover{position:absolute;inset:0;display:block;padding:44px 22px;font-family:'DM Serif Display',Georgia,serif;font-size:32px;line-height:1.13;color:var(--cover-ink);background:var(--cover-bg);border-radius:3px 13px 12px 3px;box-shadow:inset 6px 0 rgba(29,16,32,.15),inset -2px 0 rgba(255,255,255,.18);overflow:hidden}
+.welcome3d-cover::after{content:'✳';position:absolute;bottom:-39px;right:-30px;width:165px;height:165px;border:1px solid currentColor;border-radius:50%;opacity:.25;text-align:center;font-size:75px;line-height:165px}
+.welcome3d-cover b{display:block;font:normal 45px Georgia,serif;margin-top:30px}.welcome3d-cover i{font-weight:400}
+.welcome3d-book-back{--cover-bg:#f4a896;--cover-ink:#693b53;top:205px;left:38%;transform:rotate(-23deg) rotateY(-17deg) scale(.96);animation-delay:-2s}
+.welcome3d-book-middle{--cover-bg:#c6e4d0;--cover-ink:#315746;top:159px;left:20%;transform:rotate(14deg) rotateY(-20deg) scale(.98);animation-delay:-1s}
+.welcome3d-book-front{--cover-bg:#67405e;--cover-ink:#fff1d2;top:98px;left:37%;transform:rotate(-13deg) rotateY(-16deg);animation-delay:-.3s}
+.welcome3d-shadow{position:absolute;bottom:67px;left:19%;width:65%;height:55px;background:rgba(73,42,70,.22);border-radius:50%;filter:blur(24px)}
+.welcome3d-spark{position:absolute;color:#d78572;animation:welcome3d-twinkle 3s ease-in-out infinite}.welcome3d-spark-one{font-size:64px;left:12%;top:94px}.welcome3d-spark-two{font-size:48px;right:11%;top:70px;animation-delay:-1s}.welcome3d-spark-three{font-size:57px;right:7%;bottom:100px;animation-delay:-2s}
+@keyframes welcome3d-float{0%,100%{translate:0 0}50%{translate:0 -17px}}
+@keyframes welcome3d-twinkle{0%,100%{opacity:.4;scale:.8}50%{opacity:1;scale:1.14}}
+@media(max-width:800px){.welcome3d-panel{grid-template-columns:1fr;min-height:0}.welcome3d-copy{padding:44px 30px 10px;text-align:center}.welcome3d-eyebrow{justify-content:center}.welcome3d-description{margin:0 auto 24px}.welcome3d-copy h1{font-size:clamp(44px,9vw,68px)}.welcome3d-note{margin-top:20px}.welcome3d-stage{height:340px;transform:scale(.66);transform-origin:top center;width:560px;left:50%;margin-left:-280px;margin-bottom:-110px}.welcome3d-backdrop{padding:12px}}
+@media(max-width:420px){.welcome3d-copy{padding:34px 18px 0}.welcome3d-copy h1{font-size:43px}.welcome3d-enter{padding:15px 18px}.welcome3d-stage{transform:scale(.57);margin-bottom:-145px}}
+@media(prefers-reduced-motion:reduce){.welcome3d-book,.welcome3d-spark{animation:none}.welcome3d-enter{transition:none}}
+
+/* Full-screen welcome: removes the modal-card look. */
+.welcome3d-backdrop{padding:0;display:block;overflow:auto;background:#fff4ed;backdrop-filter:none}
+.welcome3d-panel{width:100%;max-width:none;min-height:100vh;min-height:100dvh;border-radius:0;box-shadow:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.welcome3d-copy{padding-left:clamp(32px,10vw,200px)}
+.welcome3d-stage{height:min(710px,90vh)}
+@media(max-width:800px){
+  .welcome3d-panel{grid-template-columns:1fr;align-content:center;min-height:100vh;min-height:100dvh}
+  .welcome3d-copy{padding:40px 24px 0}
+  .welcome3d-stage{height:340px}
+}
+
+
+

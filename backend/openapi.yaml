@@ -1,0 +1,96 @@
+openapi: 3.0.3
+info:
+  title: Campus Bookstore API
+  version: 3.0.0
+  description: Supabase-backed Campus Bookstore API with Maya Checkout and Gemini.
+servers:
+  - url: http://localhost:5000/api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200': {description: Healthy}
+  /auth/register:
+    post:
+      summary: Register customer
+      responses:
+        '201': {description: Created}
+  /auth/login:
+    post:
+      summary: Login
+      responses:
+        '200': {description: Logged in}
+  /products:
+    get:
+      summary: Browse/search/filter products
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: courseCode, in: query, schema: {type: string}}
+        - {name: categoryId, in: query, schema: {type: string, format: uuid}}
+    post:
+      summary: Admin create product
+      security: [{bearerAuth: []}]
+  /products/{id}:
+    get: {summary: Get product}
+    patch:
+      summary: Admin update product
+      security: [{bearerAuth: []}]
+    delete:
+      summary: Admin archive product
+      security: [{bearerAuth: []}]
+  /cart:
+    get:
+      summary: Get current cart
+      security: [{bearerAuth: []}]
+    delete:
+      summary: Clear cart
+      security: [{bearerAuth: []}]
+  /cart/{productId}:
+    patch:
+      summary: Set cart item quantity
+      security: [{bearerAuth: []}]
+  /orders/checkout:
+    post:
+      summary: Atomic server-side checkout
+      security: [{bearerAuth: []}]
+  /orders/mine:
+    get:
+      summary: Current customer's orders
+      security: [{bearerAuth: []}]
+  /orders/{id}:
+    get:
+      summary: Current customer's order
+      security: [{bearerAuth: []}]
+  /pickup/slots:
+    get:
+      summary: List campus pickup slots
+  /pickup/reserve:
+    post:
+      summary: Reserve campus pickup capacity
+      security: [{bearerAuth: []}]
+  /ai/assistant:
+    post:
+      summary: Grounded AI product discovery assistant
+      security: [{bearerAuth: []}]
+  /payments/maya/checkout/{orderId}:
+    post:
+      summary: Create Maya hosted checkout
+      security: [{bearerAuth: []}]
+  /payments/maya/webhook:
+    post:
+      summary: Receive Maya payment event
+  /payments/maya/reconcile/{orderId}:
+    post:
+      summary: Admin recovery/reconciliation
+      security: [{bearerAuth: []}]
+  /admin/dashboard:
+    get:
+      summary: Admin dashboard
+      security: [{bearerAuth: []}]

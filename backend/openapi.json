@@ -1,0 +1,25 @@
+{
+  "openapi":"3.0.3",
+  "info":{"title":"Campus Bookstore API","version":"3.0.0"},
+  "servers":[{"url":"http://localhost:5000/api/v1"}],
+  "components":{"securitySchemes":{"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}}},
+  "paths":{
+    "/health":{"get":{"summary":"Health check","responses":{"200":{"description":"Healthy"}}}},
+    "/auth/register":{"post":{"summary":"Register customer","responses":{"201":{"description":"Created"}}}},
+    "/auth/login":{"post":{"summary":"Login","responses":{"200":{"description":"Logged in"}}}},
+    "/products":{"get":{"summary":"Browse products"},"post":{"summary":"Admin create product","security":[{"bearerAuth":[]}] }},
+    "/products/{id}":{"get":{"summary":"Get product"},"patch":{"summary":"Admin update product","security":[{"bearerAuth":[]}] }},
+    "/cart":{"get":{"summary":"Get cart","security":[{"bearerAuth":[]}] },"delete":{"summary":"Clear cart","security":[{"bearerAuth":[]}] }},
+    "/cart/{productId}":{"patch":{"summary":"Set cart item","security":[{"bearerAuth":[]}] }},
+    "/orders/checkout":{"post":{"summary":"Checkout","security":[{"bearerAuth":[]}] }},
+    "/orders/mine":{"get":{"summary":"My orders","security":[{"bearerAuth":[]}] }},
+    "/orders/{id}":{"get":{"summary":"Get my order","security":[{"bearerAuth":[]}] }},
+    "/pickup/slots":{"get":{"summary":"Pickup slots"}},
+    "/pickup/reserve":{"post":{"summary":"Reserve pickup slot","security":[{"bearerAuth":[]}] }},
+    "/ai/assistant":{"post":{"summary":"AI assistant","security":[{"bearerAuth":[]}] }},
+    "/payments/maya/checkout/{orderId}":{"post":{"summary":"Maya checkout","security":[{"bearerAuth":[]}] }},
+    "/payments/maya/webhook":{"post":{"summary":"Maya webhook"}},
+    "/payments/maya/reconcile/{orderId}":{"post":{"summary":"Maya reconcile","security":[{"bearerAuth":[]}] }},
+    "/admin/dashboard":{"get":{"summary":"Admin dashboard","security":[{"bearerAuth":[]}] }}
+  }
+}

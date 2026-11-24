@@ -1,0 +1,20 @@
+CAMPUS BOOKSTORE BACKEND — SETUP CHECKLIST
+
+1. Extract this folder.
+2. Open the backend folder in VS Code.
+3. Open Command Prompt in the backend folder.
+4. Run: npm install
+5. Copy .env.example to .env.
+6. Fill SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JWT_SECRET.
+7. In Supabase SQL Editor, run supabase/schema.sql.
+8. Run: npm run seed
+9. Run: npm start
+10. Open: http://localhost:5000/api/v1/health
+11. Open: http://localhost:5000/docs
+12. Add Maya Sandbox public/secret keys to .env.
+13. Register the Maya webhook using an HTTPS endpoint.
+14. Add GEMINI_API_KEY for the AI demo.
+15. Run: npm test
+16. Run: npm run check
+
+DO NOT put SUPABASE_SERVICE_ROLE_KEY, MAYA_SECRET_KEY, or GEMINI_API_KEY in frontend code.

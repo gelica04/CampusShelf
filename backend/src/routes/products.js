@@ -1,0 +1,12 @@
+import { Router } from "express";
+import * as c from "../controllers/productController.js";
+import { authenticate, requireRole } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { productSchema, productPatchSchema } from "../validators/schemas.js";
+const r = Router();
+r.get("/", c.list);
+r.get("/:id", c.get);
+r.post("/", authenticate, requireRole("admin"), validate(productSchema), c.create);
+r.patch("/:id", authenticate, requireRole("admin"), validate(productPatchSchema), c.update);
+r.delete("/:id", authenticate, requireRole("admin"), c.remove);
+export default r;

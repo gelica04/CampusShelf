@@ -1,0 +1,30 @@
+{
+  "info": {
+    "name": "Campus Bookstore API - Supabase + Maya",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key":"baseUrl","value":"http://localhost:5000/api/v1"},
+    {"key":"token","value":""},
+    {"key":"adminToken","value":""},
+    {"key":"productId","value":""},
+    {"key":"orderId","value":""},
+    {"key":"pickupSlotId","value":""}
+  ],
+  "item": [
+    {"name":"Health","request":{"method":"GET","url":"{{baseUrl}}/health"}},
+    {"name":"Register","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"newstudent@example.com\",\"password\":\"Student@123\",\"fullName\":\"New Student\",\"studentId\":\"STU100\"}"},"url":"{{baseUrl}}/auth/register"}},
+    {"name":"Login Student","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"student1@campusbookstore.test\",\"password\":\"Student@12345\"}"},"url":"{{baseUrl}}/auth/login"}},
+    {"name":"Login Admin","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"admin@campusbookstore.test\",\"password\":\"Admin@12345\"}"},"url":"{{baseUrl}}/auth/login"}},
+    {"name":"Products","request":{"method":"GET","url":"{{baseUrl}}/products"}},
+    {"name":"Course Product Search","request":{"method":"GET","url":"{{baseUrl}}/products?courseCode=IT01"}},
+    {"name":"Cart","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/cart"}},
+    {"name":"Add To Cart","request":{"method":"PATCH","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"quantity\":1}"},"url":"{{baseUrl}}/cart/{{productId}}"}},
+    {"name":"Pickup Slots","request":{"method":"GET","url":"{{baseUrl}}/pickup/slots"}},
+    {"name":"Checkout","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"items\":[{\"productId\":\"{{productId}}\",\"quantity\":1}],\"couponCode\":\"WELCOME10\",\"pickupSlotId\":null,\"idempotencyKey\":\"demo-checkout-001\"}"},"url":"{{baseUrl}}/orders/checkout"}},
+    {"name":"My Orders","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/orders/mine"}},
+    {"name":"Maya Create Checkout","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/payments/maya/checkout/{{orderId}}"}},
+    {"name":"AI Assistant","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"message\":\"I need a programming book for IT01\",\"courseCode\":\"IT01\"}"},"url":"{{baseUrl}}/ai/assistant"}},
+    {"name":"Admin Dashboard","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url":"{{baseUrl}}/admin/dashboard"}}
+  ]
+}
