@@ -3,12 +3,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen, ShoppingBag, Search, UserRound, Sparkles, X, Plus, Minus,
   Menu, ArrowUpRight, Heart, LogOut, Package, LayoutDashboard,
-  Check, Clock3, CalendarDays, MessageCircle, Send, LoaderCircle,
+  Check, CalendarDays, MessageCircle, Send, LoaderCircle,
   BookMarked, GraduationCap, Bookmark, LibraryBig, ShieldCheck, Filter,
 } from 'lucide-react'
 import { api, peso, sampleProducts } from './api'
 import AdminProducts from './AdminProducts.jsx'
 import StudyBuddy, { StudyReminderPopup } from './StudyBuddy.jsx'
+import PaymentResult, { isPaymentResultPath } from './PaymentResult.jsx'
+import { AdminPickupOrder, CustomerOrders } from './PickupOrders.jsx'
+import ProductReviews, { ProductReviewLink } from './ProductReviews.jsx'
+import { FavoriteButton, useFavorites } from './Favorites.jsx'
+import BuyNow, { PickupSlotOptions } from './BuyNow.jsx'
+import VoucherPicker from './VoucherPicker.jsx'
 import './welcome-3d.css'
 
 const themes = [
@@ -70,43 +76,15 @@ function AuthModal({ onClose, onAuthenticated }) {
   const [studentId, setStudentId] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  
-async function submit(event) {
-  event.preventDefault()
-  setError('')
-
-  if (!navigator.onLine) {
-    setError('You are offline. Please connect to the internet to sign in or register.')
-    return
+  async function submit(event) {
+    event.preventDefault(); setError(''); setBusy(true)
+    try {
+      if (mode === 'register') await api('/auth/register', {method:'POST',body:{email,password,fullName,studentId:studentId||null}})
+      const result = await api('/auth/login', {method:'POST',body:{email,password}})
+      onAuthenticated(result)
+    } catch(err) { setError(err.message) }
+    finally { setBusy(false) }
   }
-
-  setBusy(true)
-
-  try {
-    if (mode === 'register') {
-      await api('/auth/register', {
-        method: 'POST',
-        body: { email, password, fullName, studentId: studentId || null }
-      })
-    }
-
-    const result = await api('/auth/login', {
-      method: 'POST',
-      body: { email, password }
-    })
-
-    onAuthenticated(result)
-  } catch (err) {
-    setError(
-      !navigator.onLine
-        ? 'You are offline. Please reconnect and try again.'
-        : err.message
-    )
-  } finally {
-    setBusy(false)
-  }
-}
-
   return <Modal onClose={onClose}>
     <div className="modal-icon"><BookOpen size={25}/></div>
     <p className="eyebrow">WELCOME TO YOUR BOOKISH ERA</p>
@@ -123,15 +101,25 @@ async function submit(event) {
   </Modal>
 }
 
-function ProductCard({ product, index, onAdd, disabled, canOrder = true }) {
+function ProductCard({ product, index, onAdd, disabled, canOrder = true, reviewSummary, onReview, favorite, onBuyNow }) {
   return <article className="product-card">
     <div className="product-visual"><div className="cover-shadow"><ProductCover product={product} index={index}/></div>
       <span className="card-chip">{product.course_codes?.[0] || 'CAMPUS'}</span>
+      {favorite && <FavoriteButton product={product} {...favorite} />}
       {canOrder&&<button className="round-add" onClick={() => onAdd(product)} title={disabled?'Sign in to add to cart':'Add to bag'} aria-label={`Add ${product.name} to bag`}><Plus size={21}/></button>}
     </div>
     <p className="product-category">{product.categories?.name || 'Campus collection'}</p>
     <h3>{product.name}</h3>
     <div className="product-meta"><strong>{peso(product.price)}</strong><span>{product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}</span></div>
+    {!disabled && (
+      <div className="product-card-actions">
+        <ProductReviewLink product={product} summary={reviewSummary} onOpen={onReview} />
+        {onBuyNow && Number(product.stock) > 0 && (
+          <button className="secondary-btn buy-now-trigger" type="button"
+            aria-label={`Buy ${product.name} now`} onClick={() => onBuyNow(product)}>Buy Now</button>
+        )}
+      </div>
+    )}
   </article>
 }
 
@@ -168,103 +156,29 @@ function Welcome3D({ onEnter }) {
   </div>
 }
 
-// NEW: PAYMENT RESULT PAGE
-function PaymentResult({ token, onSignIn, onOrders, onHome }) {
-  const orderId = new URLSearchParams(window.location.search).get('orderId')
-  const [order, setOrder] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  const checkPayment = useCallback(async () => {
-    if (!orderId || !token) return
-    setLoading(true)
-    setError('')
-
-   try {
-  // Verify payment directly with Maya through the backend
-  await api(`/payments/maya/verify/${orderId}`, {
-    method: 'POST',
-    token
-  })
-
-  // Get updated order status
-  const updatedOrder = await api(`/orders/${orderId}`, {
-    token
-  })
-
-  setOrder(updatedOrder)
-
-} catch (err) {
-  setError(err.message || 'Could not verify your payment.')
-} finally {
-  setLoading(false)
-}
-}, [orderId, token])
-  useEffect(() => { checkPayment() }, [checkPayment])
-
-  const status = order?.payment_status || 'pending'
-  const paid = status === 'paid'
-  const failed = ['failed', 'expired', 'cancelled'].includes(status)
-
-  return <main style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:20,background:'linear-gradient(135deg,#402640,#72576b)'}}>
-    <section style={{width:'100%',maxWidth:560,padding:'clamp(24px,5vw,48px)',borderRadius:28,background:'#fffaf6',textAlign:'center',boxShadow:'0 25px 70px #14081440'}}>
-      <div style={{width:80,height:80,margin:'0 auto 20px',borderRadius:24,display:'grid',placeItems:'center',background:'#f8e6dd'}}>
-        {paid?<Check size={40} color="#27834f"/>:<Clock3 size={40} color="#a56b43"/>}
-      </div>
-
-      <p style={{color:'#c77965',fontSize:11,fontWeight:800,letterSpacing:2}}>CAMPUSSHELF · PAYMENT STATUS</p>
-
-      <h1 style={{fontFamily:'Georgia,serif',color:'#402640',fontSize:'clamp(30px,6vw,45px)',margin:'18px 0'}}>
-        {paid?'Payment Confirmed!':failed?'Payment Not Completed':'Payment Verification Pending'}
-      </h1>
-
-      <p style={{color:'#806d7c',lineHeight:1.7}}>
-        {paid
-          ? 'Your payment has been verified by CampusShelf. Thank you for your purchase!'
-          : failed
-            ? 'Your order is not marked as paid. Please review its status.'
-            : 'Maya has returned you to CampusShelf. Your payment status must still be verified by our backend.'}
-      </p>
-
-      {order&&<div style={{margin:'24px 0',padding:20,borderRadius:16,background:'#f8f0eb',textAlign:'left'}}>
-        <p>Order: {order.id?.slice(0,8)}</p>
-        <p>Total: {peso(order.total)}</p>
-        <strong style={{color:paid?'#27834f':'#a56b43'}}>Payment: {status.toUpperCase()}</strong>
-      </div>}
-
-      {error&&<p role="alert" style={{padding:12,borderRadius:10,background:'#ffe8e3',color:'#ba4f46'}}>{error}</p>}
-
-      {!token
-        ? <button type="button" onClick={onSignIn} style={{padding:'14px 22px',background:'#e6a08c',border:0,borderRadius:12,margin:8,cursor:'pointer'}}>Sign in to check order</button>
-        : <button type="button" onClick={checkPayment} disabled={loading} style={{padding:'14px 22px',background:'#e6a08c',border:0,borderRadius:12,margin:8,cursor:'pointer'}}>{loading?'Checking...':'Check Again'}</button>
-      }
-
-      <button type="button" onClick={onOrders} style={{padding:'14px 22px',background:'#402640',color:'white',border:0,borderRadius:12,margin:8,cursor:'pointer'}}>View My Orders</button>
-      <div><button type="button" onClick={onHome} style={{border:0,background:'transparent',color:'#a56b65',fontWeight:700,marginTop:18,cursor:'pointer'}}>Back to CampusShelf</button></div>
-    </section>
-  </main>
-}
-
 function App() {
   const [products,setProducts] = useState(sampleProducts)
   const [preview,setPreview] = useState(true)
+  const [reviewProduct, setReviewProduct] = useState(null)
+  const [reviewSummaries, setReviewSummaries] = useState(() => new Map())
+  const [reviewRefresh, setReviewRefresh] = useState(0)
+  const reviewIds = useMemo(() => preview ? '' : products.slice(0, 50).map(product => product.id).join(','), [products, preview])
   const [search,setSearch] = useState('')
   const [category,setCategory] = useState('All books')
   const [page,setPage] = useState('home')
-  const isPaymentResultPage = ['/payment/success','/payment/failure','/payment/cancel'].includes(window.location.pathname)
+  const isPaymentResultPage = isPaymentResultPath(window.location.pathname)
   const [menuOpen,setMenuOpen] = useState(false)
   const [authOpen,setAuthOpen] = useState(false)
   const [welcomeOpen,setWelcomeOpen] = useState(true)
   const [cartOpen,setCartOpen] = useState(false)
+  const [buyNowProduct, setBuyNowProduct] = useState(null)
   const [aiOpen,setAiOpen] = useState(false)
   const [studyBuddyOpen,setStudyBuddyOpen] = useState(false)
   const [cart,setCart] = useState({items:[]})
-  const [orders,setOrders] = useState([])
   const [stats,setStats] = useState(null)
   const [adminOrders,setAdminOrders] = useState([])
   const [pickupSlots,setPickupSlots] = useState([])
   const [pickupId,setPickupId] = useState('')
-  const [pickupDate, setPickupDate] = useState('')
   const [coupon,setCoupon] = useState('')
   const [busy,setBusy] = useState(false)
   const [toast,setToast] = useState('')
@@ -273,48 +187,30 @@ function App() {
   const [aiBusy,setAiBusy] = useState(false)
   const [token,setToken] = useState(()=>sessionStorage.getItem('campusshelf_token')||'')
   const [user,setUser] = useState(()=>{try{return JSON.parse(sessionStorage.getItem('campusshelf_user')||'null')}catch{return null}})
+  const favoriteToken = user?.role === 'customer' ? token : ''
+  const favorites = useFavorites(favoriteToken)
+  const favoriteIds = useMemo(() => new Set(favorites.products.map(product => product.id)), [favorites.products])
   const shopRef = useRef(null)
-  const [retryingOrderId, setRetryingOrderId] = useState(null)
-  
+  const adminLoadId = useRef(0)
 
   const showToast = useCallback(message => {setToast(message)},[])
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),3600);return()=>clearTimeout(timer)},[toast])
-  
-useEffect(() => {
-  let active = true;
+  useEffect(()=>{
+    let active = true
+    api('/products?limit=50').then(data=>{if(active && Array.isArray(data)){setProducts(data);setPreview(false)}}).catch(()=>{if(active)setPreview(true)})
+    return()=>{active=false}
+  },[])
 
-  async function loadProducts() {
-    try {
-      const response = await api('/products?limit=50');
-
-      const products = Array.isArray(response)
-        ? response
-        : response?.data;
-
-      console.log('CampusShelf products:', products);
-
-      if (active && Array.isArray(products)) {
-        setProducts(products);
-        setPreview(false);
-      } else {
-        console.error('Invalid products response:', response);
-      }
-    } catch (error) {
-      console.error('Failed to load products:', error);
-
-      if (active) {
-        setPreview(true);
-      }
-    }
-  }
-
-  loadProducts();
-
-  return () => {
-    active = false;
-  };
-}, []);
-
+  useEffect(() => {
+    if (!reviewIds) return
+    let active = true
+    api(`/products/review-summaries?ids=${encodeURIComponent(reviewIds)}`)
+      .then(data => {
+        if (active && Array.isArray(data)) setReviewSummaries(new Map(data.map(item => [item.product_id, item])))
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [reviewIds, reviewRefresh])
 
   const loadCart = useCallback(async currentToken=>{
     if(!currentToken){setCart({items:[]});return}
@@ -327,22 +223,35 @@ useEffect(() => {
     sessionStorage.setItem('campusshelf_token',result.token)
     sessionStorage.setItem('campusshelf_user',JSON.stringify(result.user))
     setToken(result.token);setUser(result.user);setAuthOpen(false)
-    if(result.user?.role==='admin')setPage('admin')
-    else setPage('home')
+    if(result.user?.role==='admin'){
+      setReviewProduct(null)
+      setBuyNowProduct(null)
+      setPage('admin')
+    }
+    else setPage(current => ['orders', 'favorites'].includes(current) ? current : 'home')
   }
   function logout(){
     if(!window.confirm('Are you sure you want to logout?'))return
     sessionStorage.removeItem('campusshelf_token')
     sessionStorage.removeItem('campusshelf_user')
+    adminLoadId.current += 1
     setToken('')
     setUser(null)
     setPage('home')
     setWelcomeOpen(false)
     setStudyBuddyOpen(false)
+    setReviewProduct(null)
+    setBuyNowProduct(null)
     setCart({items:[]})
     showToast('You have successfully logged out!')
   }
-  function navigate(next){if(user?.role==='admin'&&next==='orders')next='admin';setPage(next);setMenuOpen(false);window.scrollTo({top:0,behavior:'smooth'});if(next==='orders'&&token)loadOrders();if(next==='admin'&&token)loadAdmin()}
+  function navigate(next) {
+    const destination = user?.role === 'admin' && next === 'orders' ? 'admin' : next
+    setPage(destination)
+    setMenuOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (destination === 'admin' && page === 'admin' && token) loadAdmin()
+  }
   useEffect(()=>{if(page==='admin'&&token)loadAdmin()},[page,token])
   function enterWelcome(){
     setWelcomeOpen(false)
@@ -355,53 +264,35 @@ useEffect(() => {
     if(user.role==='admin'){setAiOpen(true);return}
     setStudyBuddyOpen(true)
   }
-  
-async function retryMayaPayment(order) {
-  if (!token) {
-    setAuthOpen(true);
-    return;
+  function openFavorites() {
+    navigate('favorites')
+    favorites.refresh()
   }
 
-  if (
-    order.payment_status !== "unpaid" ||
-    order.payment_reference ||
-    retryingOrderId !== null
-  ) {
-    showToast("Please verify this order's payment status.");
-    return;
-  }
-
-  if (!window.confirm("Retry Maya payment for this unpaid order?")) {
-    return;
-  }
-
-  setRetryingOrderId(order.id);
-
-  try {
-    const result = await api(
-      `/payments/maya/checkout/${encodeURIComponent(order.id)}`,
-      {
-        method: "POST",
-        token
-      }
-    );
-
-    if (!result?.redirectUrl) {
-      throw new Error("No Maya checkout URL was returned.");
+  async function toggleFavorite(product) {
+    if (!favoriteToken) {
+      setAuthOpen(true)
+      return
     }
-
-    window.location.assign(result.redirectUrl);
-  } catch (error) {
-    console.error("Maya retry error:", error);
-    showToast(error.message || "Unable to connect to Maya.");
-  } finally {
-    setRetryingOrderId(null);
+    try {
+      const saved = await favorites.toggle(product.id, favoriteIds.has(product.id))
+      if (saved !== null) showToast(saved ? 'Added to My Favorites.' : 'Removed from My Favorites.')
+    } catch (error) {
+      showToast(error.message)
+    }
   }
-}
+
+  function favoriteProps(product) {
+    return {
+      saved: favoriteIds.has(product.id),
+      disabled: favorites.loading || favorites.pending.includes(product.id),
+      onToggle: toggleFavorite,
+    }
+  }
 
   async function addToCart(product){
     if(user?.role==='admin'){showToast('Admin accounts manage the bookstore and cannot place orders.');return}
-    if(preview){showToast('Preview mode: start the backend to shop with live products.');return}
+    if(product.id.startsWith('preview-')){showToast('Preview mode: start the backend to shop with live products.');return}
     if(!token){setAuthOpen(true);return}
     if(product.stock<=0){showToast('Sorry, this item is sold out.');return}
     try {const current=cart.items?.find(item=>item.product_id===product.id)?.quantity||0;const updated=await api(`/cart/${product.id}`,{method:'PATCH',token,body:{quantity:current+1}});setCart(updated);showToast('Added to your book bag!')}
@@ -413,13 +304,40 @@ async function retryMayaPayment(order) {
   }
   async function clearCart(){if(user?.role==='admin')return;try{setCart(await api('/cart',{method:'DELETE',token}));showToast('Your bag is cleared.')}catch(err){showToast(err.message)}}
   async function openCart(){if(user?.role==='admin'){showToast('Admin accounts cannot shop.');return}setCartOpen(true);if(token){loadCart(token);try{setPickupSlots(await api('/pickup/slots'))}catch{setPickupSlots([])}}}
+  function closeAuth() {
+    setAuthOpen(false)
+    setBuyNowProduct(null)
+  }
+
+  function openBuyNow(product) {
+    setBuyNowProduct(product)
+    if (!token) setAuthOpen(true)
+  }
+
+  async function payForOrder(order) {
+    const orderId = order?.order_id || order?.id
+    if (!orderId) {
+      showToast('Check My Orders for your checkout status.')
+      navigate('orders')
+      return
+    }
+    try {
+      const payment = await api(`/payments/maya/checkout/${encodeURIComponent(orderId)}`, { method: 'POST', token })
+      if (!payment?.redirectUrl) throw new Error('Maya did not return a checkout link.')
+      window.location.assign(payment.redirectUrl)
+    } catch (error) {
+      showToast(`Order ${orderId.slice(0, 8)} created. Maya: ${error.message}`)
+      navigate('orders')
+    }
+  }
+
+  async function checkoutBuyNow(body) {
+    const order = await api('/orders/buy-now', { method: 'POST', token, body })
+    await payForOrder(order)
+    setBuyNowProduct(null)
+  }
+
   async function checkout(){
-
-if (!navigator.onLine) {
-  showToast('You are offline. Please reconnect to complete checkout and pay with Maya.')
-  return
-}
-
     if(user?.role==='admin'){showToast('Only customer accounts can check out.');return}
     if(!token){setAuthOpen(true);return}
     if(!cart.items?.length)return
@@ -432,18 +350,25 @@ if (!navigator.onLine) {
         idempotencyKey:crypto.randomUUID(),
       }})
       await loadCart(token)
-      const orderId=order.order_id||order.id
       setCartOpen(false)
-      if(!orderId)throw new Error('Order created, but its ID was not returned. Check My Orders.')
-      try{
-        const payment=await api(`/payments/maya/checkout/${orderId}`,{method:'POST',token})
-        if(!payment.redirectUrl)throw new Error('Maya did not return a checkout link.')
-        window.location.assign(payment.redirectUrl)
-      }catch(err){showToast(`Order ${orderId.slice(0,8)} created. Maya: ${err.message}`);navigate('orders')}
+      await payForOrder(order)
     }catch(err){showToast(err.message)}finally{setBusy(false)}
   }
-  async function loadOrders(){try{setOrders(await api('/orders/mine',{token})||[])}catch(err){showToast(err.message)}}
-  async function loadAdmin(){try{const [counts,allOrders]=await Promise.all([api('/admin/dashboard',{token}),api('/admin/orders',{token})]);setStats(counts);setAdminOrders(allOrders||[])}catch(err){showToast(err.message)}}
+  async function loadAdmin() {
+    const loadId = ++adminLoadId.current
+    try {
+      const [counts, allOrders] = await Promise.all([
+        api('/admin/dashboard', { token }),
+        api('/admin/orders', { token }),
+      ])
+      if (loadId === adminLoadId.current) {
+        setStats(counts)
+        setAdminOrders(allOrders || [])
+      }
+    } catch (error) {
+      if (loadId === adminLoadId.current) showToast(error.message)
+    }
+  }
   async function refreshAdminProducts(){
     try{
       const updatedProducts=await api('/products?limit=50')
@@ -451,7 +376,20 @@ if (!navigator.onLine) {
       await loadAdmin()
     }catch(err){showToast(err.message)}
   }
-  async function setOrderStatus(id,status){try{await api(`/admin/orders/${id}/status`,{method:'PATCH',token,body:{status}});showToast('Order status updated.');loadAdmin()}catch(err){showToast(err.message)}}
+  async function setOrderStatus(id, status) {
+    try {
+      const result = await api(`/admin/orders/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH', token, body: { status },
+      })
+      const nextStatus = result?.new_status || status
+      adminLoadId.current += 1
+      setAdminOrders(current => current.map(order => order.id === id ? { ...order, status: nextStatus } : order))
+      showToast(nextStatus === 'ready' ? 'Order marked ready for pickup.' : 'Order status updated.')
+    } catch (error) {
+      await loadAdmin()
+      showToast(error.message)
+    }
+  }
   async function sendAI(event){
     event.preventDefault();if(!aiMessage.trim())return
     if(!token){setAuthOpen(true);return}
@@ -466,8 +404,8 @@ if (!navigator.onLine) {
   }),[products,search,category])
   const itemCount=cart.items?.reduce((sum,item)=>sum+item.quantity,0)||0
   const subtotal=cart.items?.reduce((sum,item)=>sum+item.quantity*Number(item.products?.price||0),0)||0
+  const voucherCartItems = (cart.items || []).map(item => ({ productId: item.product_id, quantity: item.quantity }))
 
-  // NEW: HANDLE MAYA PAYMENT RESULT URL
   if (isPaymentResultPage) {
     const leavePaymentPage = destination => {
       window.history.replaceState({}, '', '/')
@@ -479,10 +417,10 @@ if (!navigator.onLine) {
       <PaymentResult
         token={token}
         onSignIn={()=>setAuthOpen(true)}
-        onOrders={()=>token?leavePaymentPage('orders'):setAuthOpen(true)}
+        onOrders={()=>leavePaymentPage('orders')}
         onHome={()=>leavePaymentPage('home')}
       />
-      {authOpen&&<AuthModal onClose={()=>setAuthOpen(false)} onAuthenticated={authenticated}/>}
+      {authOpen&&<AuthModal onClose={closeAuth} onAuthenticated={authenticated}/>}
     </>
   }
 
@@ -495,6 +433,10 @@ if (!navigator.onLine) {
         <button onClick={goShop}>Explore books</button>
         <button onClick={openStudyCompanion}>AI study buddy <Sparkles size={13}/></button>
         {user?.role!=='admin'&&user&&<button onClick={()=>navigate('orders')} className={page==='orders'?'active':''}>My orders</button>}
+        {user?.role !== 'admin' && (
+          <button type="button" onClick={openFavorites} className={page === 'favorites' ? 'active' : ''}
+            aria-current={page === 'favorites' ? 'page' : undefined}>My Favorites</button>
+        )}
         {user?.role==='admin'&&<button onClick={()=>navigate('admin')} className={page==='admin'?'active':''}>Admin</button>}
       </nav>
       <div className="nav-actions">
@@ -526,7 +468,24 @@ if (!navigator.onLine) {
           <div className="section-heading"><div><p className="eyebrow"><span className="little-star">✳</span> THE GOOD STUFF</p><h2>Find your <em>next favorite.</em></h2><p>Curated essentials for curious minds and busy backpacks.</p></div><span className="section-stamp">FRESH PICKS <span>✳</span> JUST FOR YOU</span></div>
           <div className="catalog-toolbar"><div className="category-chips">{categories.map(name=><button key={name} className={category===name?'selected':''} onClick={()=>setCategory(name)}>{name}</button>)}</div><label className="catalog-search"><Search size={17}/><input aria-label="Search products" placeholder="Search collection" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
           {preview&&<div className="preview-notice"><span>✳ Preview catalog</span> Connect your Express backend at <code>localhost:5000</code> to shop real Supabase products and use Maya Checkout.</div>}
-          {visibleProducts.length?<div className="product-grid">{visibleProducts.slice(0,12).map((product,index)=><ProductCard key={product.id} product={product} index={products.indexOf(product)} onAdd={addToCart} disabled={preview} canOrder={user?.role!=='admin'}/>)}</div>:<div className="empty-state"><Search size={32}/><h3>No books found, yet.</h3><p>Try another search or browse a different category.</p><button className="secondary-btn" onClick={()=>{setSearch('');setCategory('All books')}}>Clear filters</button></div>}
+          {visibleProducts.length ? (
+            <div className="product-grid">
+              {visibleProducts.slice(0, 12).map(product => (
+                <ProductCard key={product.id} product={product} index={products.indexOf(product)}
+                  onAdd={addToCart} disabled={preview} canOrder={user?.role !== 'admin'}
+                  reviewSummary={reviewSummaries.get(product.id)} onReview={setReviewProduct}
+                  favorite={!preview && user?.role !== 'admin' ? favoriteProps(product) : undefined}
+                  onBuyNow={!preview && user?.role !== 'admin' ? openBuyNow : undefined} />
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">
+              <Search size={32} />
+              <h3>No books found, yet.</h3>
+              <p>Try another search or browse a different category.</p>
+              <button className="secondary-btn" onClick={() => { setSearch(''); setCategory('All books') }}>Clear filters</button>
+            </div>
+          )}
         </section>
 
         <section className="feature-band"><div className="section-width feature-band-inner"><div className="feature-orbit">✳<span>✦</span></div><div><p className="eyebrow">YOUR NEW FAVORITE STUDY PAL</p><h2>Stuck on what<br/>to read <em>next?</em></h2><p>Meet our AI study buddy. Tell it your course, your budget, or that topic you just can't figure out. It'll help you find something from our real bookstore shelves.</p><button className="dark-btn" onClick={openStudyCompanion}><Sparkles size={17}/> Ask the study buddy</button></div><div className="feature-card-3d"><div className="feature-bubble bubble-one">Any books for IT03?</div><div className="feature-bubble bubble-two">Let's find your perfect match ✨</div><div className="feature-mini-book">AI<br/>STUDY<br/>BUDDY <span>✳</span></div><div className="feature-chip">POWERED BY GEMINI</div></div></div></section>
@@ -537,6 +496,46 @@ if (!navigator.onLine) {
       </main>
     </>}
 
+    {page === 'favorites' && (
+      <main className="inner-page section-width favorites-page">
+        <div className="inner-title"><h1>My <em>Favorites</em></h1></div>
+        {!favoriteToken ? (
+          <div className="empty-state">
+            <Heart size={36} aria-hidden="true" />
+            <h3>Sign in to see your saved books</h3>
+            <button className="primary-btn" type="button" onClick={() => setAuthOpen(true)}>Sign in</button>
+          </div>
+        ) : (
+          <>
+            {favorites.loading && <p className="favorites-message" role="status">Loading favorites…</p>}
+            {favorites.error && (
+              <div className="favorites-message">
+                <p role="alert">{favorites.error}</p>
+                <button className="secondary-btn" type="button" onClick={favorites.refresh}>Try again</button>
+              </div>
+            )}
+            {favorites.products.length > 0 && (
+              <div className="product-grid">
+                {favorites.products.map((product, index) => (
+                  <ProductCard key={product.id} product={product} index={index} onAdd={addToCart}
+                    canOrder={Number(product.stock) > 0} reviewSummary={reviewSummaries.get(product.id)}
+                    onReview={setReviewProduct} favorite={favoriteProps(product)} onBuyNow={openBuyNow} />
+                ))}
+              </div>
+            )}
+            {!favorites.loading && !favorites.error && favorites.products.length === 0 && (
+              <div className="empty-state">
+                <Heart size={36} aria-hidden="true" />
+                <h3>No saved books yet</h3>
+                <p>Tap the heart on a book card to save it here.</p>
+                <button className="secondary-btn" type="button" onClick={goShop}>Explore books</button>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    )}
+
     {page === 'orders' && (
       <main className="inner-page section-width">
         <div className="inner-title">
@@ -544,315 +543,79 @@ if (!navigator.onLine) {
           <h1>Your <em>orders.</em></h1>
           <p>Little milestones, one book at a time.</p>
         </div>
-        {!user ? (
+        {!user || !token ? (
           <div className="empty-state">
             <p>Sign in to see your orders.</p>
             <button className="primary-btn" onClick={() => setAuthOpen(true)}>Sign in</button>
           </div>
         ) : (
-          <div className="orders-list">
-            {orders.length ? orders.map(order => (
-              <article className="order-row" key={order.id}>
-                <div className="order-symbol"><Package size={24}/></div>
-                <div className="order-main">
-                  <h3>Order #{order.request_reference_number || order.id.slice(0, 8)}</h3>
-                  <p>{order.order_items?.map(item => `${item.products?.name || 'Book'} ×${item.quantity}`).join(', ') || 'Campus books'}</p>
-                  <small>{new Date(order.created_at).toLocaleDateString('en-PH', {dateStyle:'medium'})}</small>
-                </div>
-                <div className="order-end">
-                  <strong>{peso(order.total)}</strong>
-                  <span className={`status-pill status-${order.payment_status || 'pending'}`}>
-                    Payment: {(order.payment_status || 'pending').toUpperCase()}
-                  </span>
-                  <span className={`status-pill status-${order.status || 'pending'}`}>
-                    Order: {(order.status || 'pending').replaceAll('_', ' ').toUpperCase()}
-                  </span>
-
-{order.payment_status === 'unpaid' &&
-  !order.payment_reference && (
-    <button
-      type="button"
-      className="secondary-btn"
-      disabled={retryingOrderId !== null}
-      onClick={() => retryMayaPayment(order)}
-    >
-      {retryingOrderId === order.id
-        ? 'Connecting to Maya...'
-        : 'Retry Maya Payment'}
-    </button>
-  )}
-
-                </div>
-              </article>
-            )) : (
-              <div className="empty-state">
-                <BookOpen size={36}/>
-                <h3>Nothing here just yet.</h3>
-                <p>Your next great read is waiting on the shelves.</p>
-                <button className="secondary-btn" onClick={goShop}>Explore books</button>
-              </div>
-            )}
-          </div>
+          <CustomerOrders key={user.id || token} token={token} onBrowse={goShop} />
         )}
       </main>
     )}
 
 
-    {page==='admin'&&<main className="inner-page section-width"><div className="inner-title"><p className="eyebrow">BACKSTAGE AT THE BOOKSTORE</p><h1>Store <em>overview.</em></h1><p>Small details, big difference.</p></div>{user?.role!=='admin'?<div className="empty-state"><ShieldCheck size={40}/><h3>Admin access only</h3><p>Sign in with an administrator account to continue.</p></div>:<><div className="admin-stats">{[['Products',stats?.products,BookMarked],['Orders',stats?.orders,ShoppingBag],['Customers',stats?.users,UserRound],['Coupons',stats?.coupons,Bookmark]].map(([label,value,Icon])=><div className="admin-stat" key={label}><Icon size={24}/><span>{label}</span><strong>{value ?? '—'}</strong></div>)}</div><AdminProducts token={token} onChanged={refreshAdminProducts}/><h2 className="admin-subhead">Recent orders</h2><div className="orders-list">{adminOrders.map(order=><article className="order-row" key={order.id}><div className="order-symbol"><Package size={22}/></div><div className="order-main"><h3>{order.users?.full_name||'Customer'} · {order.request_reference_number||order.id.slice(0,8)}</h3><p>{order.order_items?.map(item=>item.products?.name).join(', ')}</p><small>Payment: {order.payment_status}</small></div><div className="order-end"><strong>{peso(order.total)}</strong><select aria-label="Order status" value={order.status} onChange={event=>setOrderStatus(order.id,event.target.value)}><option value="pending">Pending</option><option value="paid">Paid</option><option value="processing">Processing</option><option value="ready">Ready</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div></article>)}</div></>}</main>}
+    {page === 'admin' && (
+      <main className="inner-page section-width">
+        <div className="inner-title">
+          <p className="eyebrow">BACKSTAGE AT THE BOOKSTORE</p>
+          <h1>Store <em>overview.</em></h1>
+          <p>Small details, big difference.</p>
+        </div>
+        {user?.role !== 'admin' ? (
+          <div className="empty-state">
+            <ShieldCheck size={40} />
+            <h3>Admin access only</h3>
+            <p>Sign in with an administrator account to continue.</p>
+          </div>
+        ) : (
+          <>
+            <div className="admin-stats">
+              {[
+                ['Products', stats?.products, BookMarked],
+                ['Orders', stats?.orders, ShoppingBag],
+                ['Customers', stats?.users, UserRound],
+                ['Coupons', stats?.coupons, Bookmark],
+              ].map(([label, value, Icon]) => (
+                <div className="admin-stat" key={label}>
+                  <Icon size={24} />
+                  <span>{label}</span>
+                  <strong>{value ?? '—'}</strong>
+                </div>
+              ))}
+            </div>
+            <AdminProducts token={token} onChanged={refreshAdminProducts} />
+            <h2 className="admin-subhead">Recent orders</h2>
+            <div className="orders-list">
+              {adminOrders.map(order => (
+                <AdminPickupOrder key={order.id} order={order} onStatusChange={setOrderStatus} />
+              ))}
+            </div>
+          </>
+        )}
+      </main>
+    )}
 
     <footer className="site-footer"><div className="footer-inner section-width"><div className="footer-brand"><div className="footer-logo"><BookOpen size={24}/> campus<span>shelf.</span></div><p>Your little corner of campus for big ideas and better book days.</p><div className="footer-doodles">✳ ✦ ✿</div></div><div className="footer-col"><h4>EXPLORE</h4><button onClick={goShop}>All books</button><button onClick={()=>{setCategory('Programming');goShop()}}>Programming</button><button onClick={()=>{setCategory('Textbooks');goShop()}}>Textbooks</button><button onClick={openStudyCompanion}>AI Study Buddy</button></div><div className="footer-col"><h4>YOUR SPACE</h4>{user?.role!=='admin'&&<><button onClick={()=>user?navigate('orders'):setAuthOpen(true)}>My orders</button><button onClick={openCart}>My bag</button></>}<button onClick={()=>setAuthOpen(true)}>Account</button></div><div className="footer-col"><h4>A HAPPY REMINDER</h4><p>You don't have to know everything. Just keep turning pages.</p></div></div><div className="footer-bottom section-width"><span>© {new Date().getFullYear()} CampusShelf · Made for learning</span><span>READ MORE. DREAM BIGGER. ✳</span></div></footer>
 
-
-{cartOpen && (
-  <div
-    className="drawer-overlay"
-    onMouseDown={(event) =>
-      event.target === event.currentTarget && setCartOpen(false)
-    }
-  >
-    <aside
-      className="cart-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Your book bag"
-    >
-      <div className="drawer-top">
-        <div>
-          <p className="eyebrow">YOUR HAPPY LITTLE HAUL</p>
-          <h2>
-            Your book bag <span>({itemCount})</span>
-          </h2>
-        </div>
-
-        <button
-          className="icon-button"
-          onClick={() => setCartOpen(false)}
-          aria-label="Close cart"
-        >
-          <X size={22} />
-        </button>
-      </div>
-
-      {!user ? (
-        <div className="empty-state">
-          <ShoppingBag size={38} />
-          <h3>Ready to fill your bag?</h3>
-          <p>Sign in to save your picks and check out.</p>
-
-          <button
-            className="primary-btn"
-            onClick={() => {
-              setCartOpen(false);
-              setAuthOpen(true);
-            }}
-          >
-            Sign in
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="drawer-items">
-            {cart.items?.length ? (
-              cart.items.map((item, index) => (
-                <div className="cart-line" key={item.id}>
-                  <div className="cart-cover">
-                    <ProductCover
-                      product={item.products || { name: "Book" }}
-                      index={index}
-                    />
-                  </div>
-
-                  <div className="cart-details">
-                    <h3>{item.products?.name}</h3>
-                    <span>{peso(item.products?.price)}</span>
-
-                    <div className="quantity">
-                      <button
-                        onClick={() =>
-                          updateCart(item.product_id, item.quantity - 1)
-                        }
-                        aria-label="Decrease quantity"
-                      >
-                        <Minus size={14} />
-                      </button>
-
-                      <b>{item.quantity}</b>
-
-                      <button
-                        onClick={() =>
-                          updateCart(item.product_id, item.quantity + 1)
-                        }
-                        aria-label="Increase quantity"
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <strong>
-                    {peso(
-                      (item.products?.price || 0) * item.quantity
-                    )}
-                  </strong>
-                </div>
-              ))
-            ) : (
-              <div className="empty-state">
-                <ShoppingBag size={38} />
-                <h3>Your bag is a blank page.</h3>
-                <p>Let's fill it with something wonderful.</p>
-
-                <button
-                  className="secondary-btn"
-                  onClick={() => {
-                    setCartOpen(false);
-                    goShop();
-                  }}
-                >
-                  Browse books
-                </button>
-              </div>
-            )}
-          </div>
-
-          {cart.items?.length > 0 && (
-            <div className="drawer-bottom">
-              {/* COUPON CODE */}
-              <label className="field-label">
-                Coupon code
-                <input
-                  value={coupon}
-                  onChange={(e) => setCoupon(e.target.value)}
-                  placeholder="Have a code? Enter it here"
-                />
-              </label>
-
-              {/* PICKUP DATE */}
-              <label className="field-label">
-                Pickup Date (optional)
-                <input
-                  type="date"
-                  value={pickupDate}
-                  min={new Date().toLocaleDateString("sv-SE", {
-                    timeZone: "Asia/Manila"
-                  })}
-                  onChange={(e) => {
-                    setPickupDate(e.target.value);
-                    setPickupId("");
-                  }}
-                />
-              </label>
-
-              {/* PICKUP TIME */}
-              <label className="field-label">
-                Pickup Time (optional)
-                <select
-                  value={pickupId}
-                  disabled={!pickupDate}
-                  onChange={(e) => setPickupId(e.target.value)}
-                >
-                  <option value="">
-                    {pickupDate
-                      ? "Choose an available pickup time"
-                      : "Select pickup date first"}
-                  </option>
-
-                  {pickupSlots
-                    .filter(
-                      (slot) =>
-                        slot.is_active &&
-                        slot.reserved_count < slot.capacity &&
-                        new Date(slot.starts_at) > new Date() &&
-                        new Date(slot.starts_at).toLocaleDateString(
-                          "sv-SE",
-                          { timeZone: "Asia/Manila" }
-                        ) === pickupDate
-                    )
-                    .map((slot) => (
-                      <option key={slot.id} value={slot.id}>
-                        {new Date(slot.starts_at).toLocaleTimeString(
-                          "en-PH",
-                          {
-                            hour: "numeric",
-                            minute: "2-digit",
-                            timeZone: "Asia/Manila"
-                          }
-                        )}
-                        {" - "}
-                        {new Date(slot.ends_at).toLocaleTimeString(
-                          "en-PH",
-                          {
-                            hour: "numeric",
-                            minute: "2-digit",
-                            timeZone: "Asia/Manila"
-                          }
-                        )}
-                      </option>
-                    ))}
-                </select>
-              </label>
-
-              {pickupDate && !pickupId && (
-                <small>
-                  Choose an available pickup time for your selected
-                  date. If none appears, no slots are available.
-                </small>
-              )}
-
-              {/* SUBTOTAL */}
-              <div className="drawer-total">
-                <span>Subtotal</span>
-                <strong>{peso(subtotal)}</strong>
-              </div>
-
-              {/* STUDENT DISCOUNT */}
-              {user.student_verified && (
-                <p className="discount-hint">
-                  <Check size={15} />
-                  Verified student discount applies at checkout.
-                </p>
-              )}
-
-              <p className="checkout-note">
-                Final total, coupons, stock and student
-                discounts are verified by the backend.
-              </p>
-
-              {/* MAYA CHECKOUT */}
-              <button
-                className="primary-btn full"
-                disabled={busy || Boolean(pickupDate && !pickupId)}
-                onClick={checkout}
-              >
-                {busy
-                  ? "Preparing your checkout..."
-                  : "Continue to Maya Checkout"}
-              </button>
-
-              <button
-                className="clear-link"
-                onClick={clearCart}
-              >
-                Clear bag
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </aside>
-  </div>
-)}
+    {cartOpen&&<div className="drawer-overlay" onMouseDown={event=>event.target===event.currentTarget&&setCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-label="Your book bag"><div className="drawer-top"><div><p className="eyebrow">YOUR HAPPY LITTLE HAUL</p><h2>Your book bag <span>({itemCount})</span></h2></div><button className="icon-button" onClick={()=>setCartOpen(false)} aria-label="Close cart"><X size={22}/></button></div>{!user?<div className="empty-state"><ShoppingBag size={38}/><h3>Ready to fill your bag?</h3><p>Sign in to save your picks and check out.</p><button className="primary-btn" onClick={()=>{setCartOpen(false);setAuthOpen(true)}}>Sign in</button></div>:<><div className="drawer-items">{cart.items?.length?cart.items.map((item,index)=><div className="cart-line" key={item.id}><div className="cart-cover"><ProductCover product={item.products||{name:'Book'}} index={index}/></div><div className="cart-details"><h3>{item.products?.name}</h3><span>{peso(item.products?.price)}</span><div className="quantity"><button onClick={()=>updateCart(item.product_id,item.quantity-1)} aria-label="Decrease quantity"><Minus size={14}/></button><b>{item.quantity}</b><button onClick={()=>updateCart(item.product_id,item.quantity+1)} aria-label="Increase quantity"><Plus size={14}/></button></div></div><strong>{peso((item.products?.price||0)*item.quantity)}</strong></div>):<div className="empty-state"><ShoppingBag size={38}/><h3>Your bag is a blank page.</h3><p>Let's fill it with something wonderful.</p><button className="secondary-btn" onClick={()=>{setCartOpen(false);goShop()}}>Browse books</button></div>}</div>{cart.items?.length>0&&<div className="drawer-bottom"><label className="field-label">Pickup schedule (optional)<select value={pickupId} onChange={e=>setPickupId(e.target.value)}><option value="">Choose a schedule at checkout</option><PickupSlotOptions slots={pickupSlots} /></select></label><VoucherPicker token={token} items={voucherCartItems} subtotal={subtotal} code={coupon} onCodeChange={setCoupon} disabled={busy} /><p className="checkout-note">Final total, coupons, stock and student discounts are verified by the backend.</p><button className="primary-btn full" disabled={busy} onClick={checkout}>{busy?'Preparing your checkout...':'Continue to Maya Checkout'}</button><button className="clear-link" onClick={clearCart}>Clear bag</button></div>}</>}</aside></div>}
 
     {studyBuddyOpen&&user?.role==='customer'&&<StudyBuddy user={user} token={token} onClose={()=>setStudyBuddyOpen(false)}/>}
     {user?.role==='customer'&&<StudyReminderPopup user={user} onOpenBuddy={()=>setStudyBuddyOpen(true)}/>}
     {aiOpen&&<div className="drawer-overlay" onMouseDown={event=>event.target===event.currentTarget&&setAiOpen(false)}><aside className="ai-drawer" role="dialog" aria-modal="true" aria-label="AI study buddy"><div className="drawer-top"><div><p className="eyebrow">A LITTLE HELP GOES A LONG WAY</p><h2>Study buddy <Sparkles size={21}/></h2></div><button className="icon-button" onClick={()=>setAiOpen(false)} aria-label="Close assistant"><X size={22}/></button></div><div className="ai-intro"><div className="ai-orb">✳</div><h3>Hi, curious human!</h3><p>Tell me what you're learning, your course code, or your budget. I'll help find real books from CampusShelf.</p></div><div className="suggested-questions">{['Books for IT03 under ₱700','A beginner-friendly programming book','Study materials for networking'].map(q=><button key={q} onClick={()=>setAiMessage(q)}>{q}</button>)}</div>{aiResponse&&<div className="ai-result"><span className="ai-result-label"><Sparkles size={14}/> {aiResponse.source==='gemini-grounded'?'GEMINI RECOMMENDATION':'BOOKSTORE SUGGESTION'}</span>{aiResponse.recommendations?.length?aiResponse.recommendations.map(item=><div key={item.id} className="ai-pick"><h4>{item.name}</h4><b>{peso(item.price)}</b><p>{item.reason||item.explanation||item.description||'Available in our campus collection.'}</p></div>):<p>{aiResponse.message||aiResponse.answer||'Try another topic or course code!'}</p>}</div>}<form className="ai-compose" onSubmit={sendAI}><textarea rows="3" maxLength="1000" value={aiMessage} onChange={e=>setAiMessage(e.target.value)} placeholder="What are you looking for?"/><button disabled={aiBusy||!aiMessage.trim()} className="primary-btn">{aiBusy?<LoaderCircle size={18} className="spin"/>:<Send size={18}/>} Ask now</button></form><p className="ai-disclaimer">AI-assisted suggestions use catalog data; always check product details before buying.</p></aside></div>}
-    {authOpen&&<AuthModal onClose={()=>setAuthOpen(false)} onAuthenticated={authenticated}/>}
+    {buyNowProduct && token && user?.role === 'customer' && !authOpen && (
+      <BuyNow key={buyNowProduct.id} product={buyNowProduct} token={token} onCheckout={checkoutBuyNow}
+        onClose={() => setBuyNowProduct(null)} />
+    )}
+    {reviewProduct && !authOpen && (
+      <ProductReviews key={reviewProduct.id} product={reviewProduct} summary={reviewSummaries.get(reviewProduct.id)}
+        token={token} role={user?.role} onClose={() => setReviewProduct(null)}
+        onSignIn={() => setAuthOpen(true)} onReviewSaved={() => setReviewRefresh(value => value + 1)} />
+    )}
+    {authOpen&&<AuthModal onClose={closeAuth} onAuthenticated={authenticated}/>}
     {welcomeOpen&&<Welcome3D onEnter={enterWelcome}/>}
     {toast&&<div className="toast" role="status"><span>✳</span>{toast}<button onClick={()=>setToast('')} aria-label="Dismiss notification"><X size={16}/></button></div>}
   </div>
 }
 
 export default App
-
-
-

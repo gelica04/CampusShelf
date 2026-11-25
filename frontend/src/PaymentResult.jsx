@@ -1,325 +1,200 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { AlertCircle, Check, Clock3 } from 'lucide-react'
+import { api, peso } from './api'
+import './payment-result.css'
 
-import { useCallback, useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Clock3,
-  AlertCircle,
-  RefreshCw,
-  BookOpen
-} from "lucide-react";
+const paths = new Set(['/payment/success', '/payment/failure', '/payment/cancel', '/payment/status'])
+const retryable = new Set(['unpaid', 'failed', 'expired', 'cancelled'])
+const pickupFormat = new Intl.DateTimeFormat('en-PH', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'Asia/Manila',
+})
 
-import { api, peso } from "./api";
-
-export default function PaymentResult({
-  token,
-  onViewOrders,
-  onGoHome
-}) {
-  const params = new URLSearchParams(window.location.search);
-  const orderId = params.get("orderId");
-  const isSuccessRedirect =
-    window.location.pathname === "/payment/success";
-
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const checkOrder = useCallback(async () => {
-    if (!orderId) {
-      setError("Order ID is missing.");
-      setLoading(false);
-      return;
-    }
-
-    if (!token) {
-      setError("Please sign in to view your order status.");
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const data = await api(`/orders/${orderId}`, {
-        token
-      });
-
-      setOrder(data);
-    } catch (err) {
-      setError(
-        err.message || "Unable to check payment status."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [orderId, token]);
-
-  useEffect(() => {
-    checkOrder();
-  }, [checkOrder]);
-
-  const paymentStatus =
-    order?.payment_status?.toLowerCase() || "pending";
-
-  const isPaid = paymentStatus === "paid";
-
-  const isFailed = [
-    "failed",
-    "expired",
-    "cancelled"
-  ].includes(paymentStatus);
-
-  let title = "Verifying your payment";
-  let description =
-    "Your payment was submitted. We're checking its status with CampusShelf.";
-
-  if (isPaid) {
-    title = "Payment Confirmed!";
-    description =
-      "Your payment has been verified. Thank you for shopping with CampusShelf!";
-  } else if (isFailed) {
-    title = "Payment Not Completed";
-    description =
-      "This order is not marked as paid. Please review its status before trying again.";
-  } else if (order) {
-    title = "Payment Verification Pending";
-    description =
-      "Maya may have completed your payment, but CampusShelf has not confirmed it yet.";
-  }
-
-  if (!isSuccessRedirect) {
-    title = "Payment Result";
-    description =
-      "Check your order's current payment status below.";
-  }
-
-  return (
-    <main style={styles.page}>
-      <section style={styles.card}>
-        <div style={styles.iconWrap}>
-          {isPaid ? (
-            <CheckCircle2 size={43} color="#27834f" />
-          ) : isFailed ? (
-            <AlertCircle size={43} color="#b44e48" />
-          ) : (
-            <Clock3 size={43} color="#a56b43" />
-          )}
-        </div>
-
-        <p style={styles.eyebrow}>
-          CAMPUSSHELF · PAYMENT STATUS
-        </p>
-
-        <h1 style={styles.title}>{title}</h1>
-
-        <p style={styles.description}>
-          {description}
-        </p>
-
-        {loading ? (
-          <p style={styles.notice}>
-            Checking your order...
-          </p>
-        ) : (
-          <>
-            {order && (
-              <div style={styles.details}>
-                <div style={styles.detailRow}>
-                  <span>Order ID</span>
-                  <strong>
-                    {order.id?.slice(0, 8)}
-                  </strong>
-                </div>
-
-                <div style={styles.detailRow}>
-                  <span>Total</span>
-                  <strong>
-                    {peso(order.total)}
-                  </strong>
-                </div>
-
-                <div style={styles.detailRow}>
-                  <span>Payment status</span>
-                  <strong style={{
-                    color: isPaid
-                      ? "#27834f"
-                      : isFailed
-                        ? "#b44e48"
-                        : "#a56b43"
-                  }}>
-                    {paymentStatus.toUpperCase()}
-                  </strong>
-                </div>
-              </div>
-            )}
-
-            {error && (
-              <p role="alert" style={styles.error}>
-                {error}
-              </p>
-            )}
-          </>
-        )}
-
-        <div style={styles.buttons}>
-          <button
-            type="button"
-            onClick={checkOrder}
-            disabled={loading}
-            style={styles.secondaryButton}
-          >
-            <RefreshCw size={17} />
-            Check Again
-          </button>
-
-          <button
-            type="button"
-            onClick={onViewOrders}
-            style={styles.primaryButton}
-          >
-            <BookOpen size={17} />
-            View My Orders
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={onGoHome}
-          style={styles.homeButton}
-        >
-          Back to CampusShelf
-        </button>
-      </section>
-    </main>
-  );
+export function isPaymentResultPath(pathname) {
+  return paths.has(pathname.replace(/\/$/, ''))
 }
 
-const styles = {
-  page: {
-    minHeight: "100vh",
-    display: "grid",
-    placeItems: "center",
-    padding: "24px 12px",
-    background:
-      "linear-gradient(135deg, #3d233d, #6d5364)"
-  },
+function canRetry(order) {
+  return order?.status === 'pending' && retryable.has(order.payment_status)
+}
 
-  card: {
-    width: "100%",
-    maxWidth: "560px",
-    padding: "clamp(22px, 5vw, 48px)",
-    borderRadius: "28px",
-    background: "#fffaf6",
-    textAlign: "center",
-    boxShadow: "0 25px 70px rgba(20, 8, 20, 0.25)"
-  },
-
-  iconWrap: {
-    width: "80px",
-    height: "80px",
-    borderRadius: "25px",
-    background: "#f8e7df",
-    display: "grid",
-    placeItems: "center",
-    margin: "0 auto 24px"
-  },
-
-  eyebrow: {
-    fontSize: "11px",
-    fontWeight: "800",
-    letterSpacing: "2px",
-    color: "#c67a64",
-    marginBottom: "14px"
-  },
-
-  title: {
-    fontFamily: "'DM Serif Display', Georgia, serif",
-    color: "#3b243a",
-    fontSize: "clamp(30px, 6vw, 46px)",
-    lineHeight: 1.1,
-    marginBottom: "16px"
-  },
-
-  description: {
-    color: "#836f7d",
-    fontSize: "15px",
-    lineHeight: 1.7,
-    marginBottom: "24px"
-  },
-
-  notice: {
-    color: "#805d70",
-    padding: "16px"
-  },
-
-  details: {
-    background: "#f8f0eb",
-    borderRadius: "16px",
-    padding: "20px",
-    textAlign: "left",
-    marginBottom: "20px"
-  },
-
-  detailRow: {
-    display: "flex",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: "10px",
-    padding: "10px 0",
-    fontSize: "14px",
-    color: "#6b5366"
-  },
-
-  error: {
-    color: "#b44e48",
-    padding: "14px",
-    background: "#ffe8e3",
-    borderRadius: "12px"
-  },
-
-  buttons: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "12px",
-    justifyContent: "center"
-  },
-
-  primaryButton: {
-    display: "inline-flex",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: "8px",
-    border: "none",
-    padding: "14px 20px",
-    borderRadius: "12px",
-    color: "#fff",
-    background: "#422543",
-    fontWeight: "700",
-    cursor: "pointer"
-  },
-
-  secondaryButton: {
-    display: "inline-flex",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: "8px",
-    border: "1px solid #e8cfc4",
-    padding: "14px 20px",
-    borderRadius: "12px",
-    color: "#422543",
-    background: "#f8e7df",
-    fontWeight: "700",
-    cursor: "pointer"
-  },
-
-  homeButton: {
-    marginTop: "22px",
-    background: "transparent",
-    border: "none",
-    color: "#9c675b",
-    fontWeight: "700",
-    cursor: "pointer",
-    textDecoration: "underline"
+function describeOrder(order, returnedFromCancel) {
+  if (order?.payment_status === 'paid') {
+    return {
+      title: 'Payment confirmed',
+      copy: 'Your payment has been received.',
+      tone: 'paid',
+      Icon: Check,
+    }
   }
-};
+  if (order?.status === 'cancelled') {
+    return {
+      title: 'Order cancelled',
+      copy: 'Open My Orders to review this order.',
+      tone: 'failed',
+      Icon: AlertCircle,
+    }
+  }
+  if (order?.payment_status === 'cancelled' || (order?.payment_status === 'expired' && returnedFromCancel)) {
+    return {
+      title: 'Checkout cancelled',
+      copy: 'You can try paying for this order again.',
+      tone: 'failed',
+      Icon: AlertCircle,
+    }
+  }
+  if (order?.payment_status === 'failed' || order?.payment_status === 'expired') {
+    return {
+      title: order.payment_status === 'expired' ? 'Checkout expired' : 'Payment unsuccessful',
+      copy: 'You can try paying for this order again.',
+      tone: 'failed',
+      Icon: AlertCircle,
+    }
+  }
+  if (order?.payment_status === 'unpaid') {
+    return {
+      title: 'Order awaiting payment',
+      copy: 'You can open Maya Checkout to pay for this order.',
+      tone: 'pending',
+      Icon: Clock3,
+    }
+  }
+  return {
+    title: 'Payment confirmation pending',
+    copy: 'CampusShelf is waiting for the payment update. You can check again or view My Orders.',
+    tone: 'pending',
+    Icon: Clock3,
+  }
+}
+
+export default function PaymentResult({ token, onSignIn, onOrders, onHome }) {
+  const orderId = new URLSearchParams(window.location.search).get('orderId')?.trim()
+  const returnedFromCancel = /^\/payment\/cancel\/?$/.test(window.location.pathname)
+  const orderPath = orderId ? `/orders/${encodeURIComponent(orderId)}` : null
+  const [order, setOrder] = useState(null)
+  const [loading, setLoading] = useState(Boolean(orderPath && token))
+  const [readError, setReadError] = useState('')
+  const [retryError, setRetryError] = useState('')
+  const [retrying, setRetrying] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  const openingCheckout = useRef(false)
+
+  useEffect(() => {
+    if (!token || !orderPath || retrying) return
+
+    let active = true
+    let timer
+    async function check(attempt = 0) {
+      if (attempt === 0) {
+        setLoading(true)
+        setReadError('')
+      }
+      try {
+        const current = await api(orderPath, { token })
+        if (!current || current.id !== orderId) throw new Error('Order details are unavailable.')
+        if (!active) return
+        setOrder(current)
+        if (current.status === 'pending' && current.payment_status === 'pending' && attempt < 5) {
+          timer = setTimeout(() => check(attempt + 1), 3000)
+        }
+      } catch (error) {
+        if (active) {
+          setOrder(null)
+          setReadError(error.message || 'Could not check your payment.')
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    check()
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [orderId, orderPath, refresh, retrying, token])
+
+  async function retryPayment() {
+    if (openingCheckout.current || !token || !orderPath || !canRetry(order)) return
+    openingCheckout.current = true
+    setRetrying(true)
+    setRetryError('')
+    try {
+      const current = await api(orderPath, { token })
+      if (!current || current.id !== orderId) throw new Error('Order details are unavailable.')
+      setOrder(current)
+      if (canRetry(current)) {
+        const payment = await api(`/payments/maya/checkout/${encodeURIComponent(orderId)}`, { method: 'POST', token })
+        if (!payment?.redirectUrl) throw new Error('Maya did not return a checkout link.')
+        window.location.assign(payment.redirectUrl)
+        return
+      }
+    } catch (error) {
+      setRetryError(error.message || 'Could not reopen Maya Checkout.')
+    }
+    openingCheckout.current = false
+    setRetrying(false)
+  }
+
+  const { title, copy, tone, Icon } = describeOrder(order, returnedFromCancel)
+  const pickup = order?.pickup_slots
+  const pickupTime = pickup?.starts_at ? new Date(pickup.starts_at) : null
+
+  return (
+    <main className="payment-result">
+      <section className="payment-result-card" aria-labelledby="payment-title">
+        <div className={`payment-result-icon payment-result-icon--${tone}`}>
+          <Icon size={30} aria-hidden="true" />
+        </div>
+        <div role="status">
+          <h1 id="payment-title">
+            {!orderPath ? 'Find your order' : !token ? 'Sign in to check payment' :
+              loading ? 'Checking payment…' : readError ? 'Payment status unavailable' : title}
+          </h1>
+          <p>
+            {!orderPath ? 'Open My Orders to check the payment for your purchase.' :
+              !token ? 'Sign in to the CampusShelf account you used to place the order.' :
+                loading ? 'Checking the latest status of your order.' :
+                  readError ? 'Check again or sign in with the account used at checkout.' : copy}
+          </p>
+        </div>
+
+        {order && (
+          <dl className="payment-result-details">
+            <dt>Order number</dt>
+            <dd>{order.request_reference_number || order.id.slice(0, 8)}</dd>
+            <dt>Total</dt>
+            <dd>{peso(order.total)}</dd>
+            {pickupTime && Number.isFinite(pickupTime.getTime()) && (
+              <>
+                <dt>Campus pickup</dt>
+                <dd>{pickupFormat.format(pickupTime)}</dd>
+              </>
+            )}
+          </dl>
+        )}
+
+        {(readError || retryError) && <p className="payment-result-error" role="alert">{readError || retryError}</p>}
+
+        <div className="payment-result-actions">
+          {orderPath && (!token || readError) && (
+            <button className="primary-btn" type="button" onClick={onSignIn}>Sign in</button>
+          )}
+          {canRetry(order) && !loading && (
+            <button className="primary-btn" type="button" disabled={retrying} onClick={retryPayment}>
+              {retrying ? 'Opening Maya…' : 'Retry Payment'}
+            </button>
+          )}
+          {orderPath && token && order?.payment_status !== 'paid' && (
+            <button className="secondary-btn" type="button" disabled={loading || retrying}
+              onClick={() => { setRetryError(''); setRefresh(value => value + 1) }}>
+              Check Again
+            </button>
+          )}
+          <button className="secondary-btn" type="button" onClick={onOrders}>My Orders</button>
+        </div>
+        <button className="payment-result-home" type="button" onClick={onHome}>Back to CampusShelf</button>
+      </section>
+    </main>
+  )
+}

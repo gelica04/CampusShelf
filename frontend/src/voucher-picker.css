@@ -1,0 +1,116 @@
+.voucher-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.voucher-controls,
+.voucher-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.voucher-controls .voucher-toggle,
+.voucher-option .secondary-btn {
+  padding: 9px 12px;
+}
+
+.voucher-options {
+  border: 1px solid #ecdcd5;
+  border-radius: 11px;
+  background: #fbf4ef;
+  padding: 9px 11px;
+  color: #604456;
+  font-size: 0.82rem;
+}
+
+.voucher-options p,
+.voucher-feedback {
+  margin: 0;
+}
+
+.voucher-option-list {
+  list-style: none;
+  max-height: 190px;
+  overflow: auto;
+  margin: 0;
+  padding: 0 4px 0 0;
+}
+
+.voucher-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 7px 0;
+}
+
+.voucher-option + .voucher-option {
+  border-top: 1px solid #ecdcd5;
+}
+
+.voucher-option strong {
+  display: block;
+  color: #402640;
+  font-size: 0.9rem;
+}
+
+.voucher-option p {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.voucher-option .secondary-btn {
+  flex: none;
+}
+
+.voucher-text-button {
+  border: 0;
+  padding: 4px;
+  background: transparent;
+  color: #725469;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.voucher-feedback {
+  color: #745746;
+  font-size: 0.78rem;
+}
+
+.voucher-feedback.voucher-applied {
+  color: #356444;
+  font-weight: 700;
+}
+
+.voucher-ineligible {
+  color: #84573f;
+}
+
+.voucher-price-summary {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  color: #604b5a;
+  font-size: 0.86rem;
+}
+
+.voucher-price-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voucher-price-summary dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.voucher-price-summary .voucher-estimate {
+  padding-top: 7px;
+  border-top: 1px solid #ecdcd5;
+  color: #402640;
+  font-size: 1rem;
+  font-weight: 800;
+}

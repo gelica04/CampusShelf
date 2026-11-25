@@ -1,0 +1,110 @@
+.inventory-alerts {
+  margin: 0 0 24px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid #ecded8;
+  border-radius: 15px;
+  background: #fffbf7;
+}
+
+.inventory-alerts-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.inventory-alerts-header h3 {
+  margin: 0;
+  color: #402640;
+  font-size: 1.05rem;
+}
+
+.inventory-alerts-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inventory-alerts-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-alerts-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 0;
+  border-top: 1px solid #eee3dd;
+}
+
+.inventory-alerts-product {
+  min-width: 0;
+  flex: 1 1 210px;
+  overflow-wrap: anywhere;
+}
+
+.inventory-alerts-product strong {
+  display: block;
+  color: #402640;
+  font-size: 0.88rem;
+}
+
+.inventory-alerts-product small,
+.inventory-alerts-message {
+  color: #6c5663;
+  font-size: 0.82rem;
+}
+
+.inventory-alerts-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inventory-alert--low {
+  background: #f9e7c7;
+  color: #704e24;
+}
+
+.inventory-alert--sold-out {
+  background: #f8ddd9;
+  color: #883941;
+}
+
+.inventory-alerts .secondary-btn {
+  padding: 9px 12px;
+}
+
+.inventory-dialog {
+  width: min(440px, calc(100% - 32px));
+  border: 0;
+  color: #402640;
+}
+
+.inventory-dialog::backdrop {
+  background: #231221aa;
+}
+
+.inventory-dialog .modal-title {
+  margin: 0 0 8px;
+}
+
+.inventory-dialog-product {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory-dialog-current {
+  margin: 8px 0 0;
+  color: #6c5663;
+  font-size: 0.87rem;
+}

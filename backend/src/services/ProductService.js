@@ -1,5 +1,14 @@
 import { ProductRepository } from "../repositories/ProductRepository.js";
+import { ProductReviewRepository } from "../repositories/ProductReviewRepository.js";
+import { AppError } from "../utils/AppError.js";
+
 const repo = new ProductRepository();
+const reviewRepo = new ProductReviewRepository();
+
+async function requireActiveProduct(id) {
+  const product = await repo.get(id);
+  if (!product.is_active) throw new AppError("Product not found.", 404);
+}
 
 function mapProduct(input) {
   return {
@@ -24,4 +33,23 @@ export class ProductService {
   async create(input) { return repo.create(mapProduct(input)); }
   async update(id, input) { return repo.update(id, mapProduct(input)); }
   async remove(id) { return repo.delete(id); }
+
+  async reviewSummaries(productIds) {
+    return reviewRepo.summaries(productIds);
+  }
+
+  async reviews(productId, offset) {
+    await requireActiveProduct(productId);
+    return reviewRepo.list(productId, offset);
+  }
+
+  async customerReview(productId, userId) {
+    await requireActiveProduct(productId);
+    return reviewRepo.forCustomer(productId, userId);
+  }
+
+  async saveReview(productId, userId, input) {
+    await requireActiveProduct(productId);
+    return reviewRepo.save(productId, userId, input);
+  }
 }

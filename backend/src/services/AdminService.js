@@ -26,5 +26,7 @@ export class AdminService {
     if (input.isActive !== undefined) patch.is_active = input.isActive;
     return repo.updateCoupon(id, patch);
   }
-  async stock(id, stock) { return repo.updateStock(id, stock); }
+  async stock(id, stock, expectedStock) {
+    return repo.updateStock(id, stock, expectedStock);
+  }
 }

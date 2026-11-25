@@ -1,0 +1,72 @@
+.product-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+
+.product-card-actions .product-review-link {
+  margin-top: 0;
+}
+
+.product-card-actions .buy-now-trigger {
+  padding: 9px 12px;
+}
+
+.buy-now-dialog {
+  width: min(470px, calc(100% - 32px));
+  border: 0;
+  color: #402640;
+}
+
+.buy-now-dialog::backdrop {
+  background: #231221aa;
+}
+
+.buy-now-dialog .modal-title {
+  margin: 0 28px 12px 0;
+}
+
+.buy-now-product,
+.buy-now-slot-issue {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.buy-now-product {
+  padding: 10px 12px;
+  border: 1px solid #efded7;
+  border-radius: 10px;
+  background: #fbf2ed;
+  overflow-wrap: anywhere;
+}
+
+.buy-now-product span,
+.buy-now-slot-issue {
+  color: #755569;
+  font-size: 0.84rem;
+}
+
+.buy-now-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.buy-now-form .field-label {
+  margin: 0;
+}
+
+.buy-now-form .field-label input,
+.buy-now-form .field-label select {
+  width: 100%;
+}
+
+.buy-now-form p {
+  margin: 0;
+}

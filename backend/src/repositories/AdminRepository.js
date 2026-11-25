@@ -43,10 +43,20 @@ export class AdminRepository {
     return data;
   }
 
-  async updateStock(id, stock) {
-    const { data, error } = await supabase.from("products").update({ stock, updated_at: new Date().toISOString() })
-      .eq("id", id).select().single();
+  async updateStock(id, stock, expectedStock) {
+    let update = supabase.from("products")
+      .update({ stock, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (expectedStock !== undefined) {
+      update = update.eq("stock", expectedStock).eq("is_active", true);
+    }
+
+    const result = update.select();
+    const { data, error } = await (expectedStock === undefined ? result.single() : result.maybeSingle());
     if (error) throw new AppError(error.message, 400);
+    if (!data) {
+      throw new AppError("Stock or availability changed. Review the current quantity before saving again.", 409);
+    }
     return data;
   }
 }

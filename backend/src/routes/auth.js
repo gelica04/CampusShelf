@@ -1,8 +1,10 @@
 import { Router } from "express";
+import favoriteRoutes from "./favorites.js";
 import { register, login } from "../controllers/authController.js";
 import { validate } from "../middleware/validate.js";
 import { loginSchema, registerSchema } from "../validators/schemas.js";
 const r = Router();
 r.post("/register", validate(registerSchema), register);
 r.post("/login", validate(loginSchema), login);
+r.use("/favorites", favoriteRoutes);
 export default r;
