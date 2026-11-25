@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil, Plus, Search, Trash2, X, RefreshCw, PackagePlus, CheckCircle2 } from 'lucide-react'
 import { api, peso } from './api'
+import './inventory-alerts.css'
 
 const emptyForm = {name:'',sku:'',description:'',categoryId:'',price:'',stock:'0',courseCodes:'',isActive:true,isPreorder:false,releaseDate:''}
 
@@ -23,6 +24,123 @@ function toPayload(form) {
   }
 }
 
+const lowStockLimit = 5
+const pageSize = 200
+
+async function listActiveProducts() {
+  const products = new Map()
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await api(`/products?limit=${pageSize}&offset=${offset}`)
+    if (!Array.isArray(page)) throw new Error('Product stock is unavailable.')
+    const previousCount = products.size
+    for (const product of page) products.set(product.id, product)
+    if (page.length < pageSize || products.size === previousCount) return [...products.values()]
+  }
+}
+
+function InventoryAlerts({ products, loading, error, onRestock, disabled }) {
+  const alerts = products.filter(product => product.is_active !== false
+    && Number.isInteger(product.stock) && product.stock >= 0 && product.stock <= lowStockLimit)
+    .sort((first, second) => first.stock - second.stock || first.name.localeCompare(second.name))
+  const soldOut = alerts.filter(product => product.stock === 0).length
+
+  return (
+    <section className="inventory-alerts" aria-labelledby="inventory-alerts-title" aria-busy={loading}>
+      <div className="inventory-alerts-header">
+        <h3 id="inventory-alerts-title">Inventory alerts</h3>
+        {!loading && !error && (
+          <div className="inventory-alerts-counts" role="status">
+            <span className="status-pill inventory-alert--low">Low Stock · {alerts.length - soldOut}</span>
+            <span className="status-pill inventory-alert--sold-out">Sold Out · {soldOut}</span>
+          </div>
+        )}
+      </div>
+      {!alerts.length && (
+        <p className="inventory-alerts-message">
+          {loading ? 'Checking stock…' : error ? 'Refresh to check current stock.' : 'No low-stock or sold-out products.'}
+        </p>
+      )}
+      {!!alerts.length && (
+        <ul className="inventory-alerts-list">
+          {alerts.map(product => (
+            <li key={product.id}>
+              <div className="inventory-alerts-product">
+                <strong>{product.name}</strong>
+                <small>{product.sku} · {product.stock} {product.stock === 1 ? 'copy' : 'copies'} left</small>
+              </div>
+              <div className="inventory-alerts-row-actions">
+                {product.stock === 0
+                  ? <span className="status-pill inventory-alert--sold-out">Sold Out</span>
+                  : <span className="status-pill inventory-alert--low">Low Stock</span>}
+                <button className="secondary-btn" type="button" disabled={disabled || loading}
+                  aria-label={`Restock ${product.name}`} onClick={() => onRestock(product.id)}>
+                  Restock
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function RestockDialog({ product, onClose, onSave }) {
+  const dialog = useRef(null)
+  const savingStock = useRef(false)
+  const [quantity, setQuantity] = useState(String(product.stock))
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const modal = dialog.current
+    modal.showModal()
+    return () => modal.close()
+  }, [])
+
+  function close() {
+    if (!savingStock.current) onClose()
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    if (savingStock.current) return
+    savingStock.current = true
+    setSaving(true)
+    setError('')
+    try {
+      await onSave(product, Number(quantity))
+      onClose()
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      savingStock.current = false
+      setSaving(false)
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="modal inventory-dialog" aria-labelledby="restock-title"
+      onCancel={event => { event.preventDefault(); close() }}>
+      <h2 className="modal-title" id="restock-title">Restock product</h2>
+      <p className="inventory-dialog-product"><strong>{product.name}</strong></p>
+      <p className="inventory-dialog-current">Current stock: {product.stock}</p>
+      <form className="crud-form" onSubmit={submit}>
+        <label className="wide">
+          New total stock
+          <input autoFocus required type="number" inputMode="numeric" min="0" max="2147483647" step="1"
+            value={quantity} onChange={event => setQuantity(event.target.value)} disabled={saving} />
+        </label>
+        {error && <div className="form-error wide" role="alert">{error}</div>}
+        <div className="crud-form-actions wide">
+          <button className="secondary-btn" type="button" onClick={close} disabled={saving}>Cancel</button>
+          <button className="primary-btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save stock'}</button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
 export default function AdminProducts({token,onChanged}) {
   const [products,setProducts]=useState([])
   const [categories,setCategories]=useState([])
@@ -36,18 +154,55 @@ export default function AdminProducts({token,onChanged}) {
   const [notice,setNotice]=useState('')
   const [categoryName,setCategoryName]=useState('')
   const [addingCategory,setAddingCategory]=useState(false)
+  const [restockId, setRestockId] = useState(null)
+  const refreshId = useRef(0)
+  const restockProduct = products.find(product => product.id === restockId)
 
-  async function refresh(){
-    setLoading(true);setError('')
+  async function refresh() {
+    const current = ++refreshId.current
+    setLoading(true)
+    setError('')
     try {
-      const [items,cats]=await Promise.all([
-        api('/products?limit=200'),api('/admin/categories',{token})
+      const [items, cats] = await Promise.all([
+        listActiveProducts(), api('/admin/categories', { token }),
       ])
-      setProducts(Array.isArray(items)?items:[])
-      setCategories(Array.isArray(cats)?cats:[])
-    }catch(err){setError(err.message)}finally{setLoading(false)}
+      if (current === refreshId.current) {
+        setProducts(items)
+        setCategories(Array.isArray(cats) ? cats : [])
+      }
+      return items
+    } catch (error) {
+      if (current === refreshId.current) setError(error.message)
+    } finally {
+      if (current === refreshId.current) setLoading(false)
+    }
   }
-  useEffect(()=>{refresh()},[token])
+
+  useEffect(() => {
+    refresh()
+    return () => { refreshId.current += 1 }
+  }, [token])
+
+  async function saveStock(product, stock) {
+    setNotice('')
+    try {
+      const saved = await api(`/admin/products/${encodeURIComponent(product.id)}/stock`, {
+        method: 'PATCH', token, body: { stock, expectedStock: product.stock },
+      })
+      setProducts(items => items.map(current => current.id === product.id
+        ? { ...current, stock: saved.stock }
+        : current))
+      setNotice(`Stock updated to ${saved.stock} for ${product.name}.`)
+      onChanged?.()
+    } catch (error) {
+      const refreshed = await refresh()
+      if (refreshed && !refreshed.some(current => current.id === product.id)) {
+        setRestockId(null)
+        setError(error.message)
+      }
+      throw error
+    }
+  }
 
   function add(){setForm({...emptyForm,categoryId:categories[0]?.id||''});setEditing(null);setError('');setFormOpen(true)}
   function edit(product){setForm(fromProduct(product));setEditing(product.id);setError('');setFormOpen(true)}
@@ -99,13 +254,17 @@ export default function AdminProducts({token,onChanged}) {
   return <section className="crud-section" aria-label="Product management">
     <div className="crud-heading"><div><p className="eyebrow">CREATE · READ · UPDATE · ARCHIVE</p><h2>Manage <em>products.</em></h2><p>Add products, change details and stock, or archive books that are no longer for sale.</p></div><button className="primary-btn" onClick={add}><Plus size={17}/> Add product</button></div>
     <div className="crud-tools"><label className="catalog-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by title, SKU, or category"/></label><button className="secondary-btn" disabled={loading||busy} onClick={refresh}><RefreshCw size={16}/> Refresh</button></div>
-    {notice&&<div className="crud-notice success"><CheckCircle2 size={17}/>{notice}</div>}
+    {notice&&<div className="crud-notice success" role="status"><CheckCircle2 size={17}/>{notice}</div>}
+    <InventoryAlerts products={products} loading={loading} error={error}
+      disabled={busy} onRestock={setRestockId} />
     {error&&!formOpen&&<div className="crud-notice error" role="alert">{error}</div>}
     <div className="crud-table-wrap"><table className="crud-table"><thead><tr><th>PRODUCT</th><th>CATEGORY</th><th>PRICE</th><th>STOCK</th><th>ACTIONS</th></tr></thead><tbody>
       {filtered.map(p=><tr key={p.id}><td><strong>{p.name}</strong><small>{p.sku}</small></td><td>{p.categories?.name||'—'}</td><td>{peso(p.price)}</td><td>{p.stock}</td><td><div className="crud-row-actions"><button aria-label={`Edit ${p.name}`} onClick={()=>edit(p)} disabled={busy}><Pencil size={16}/> Edit</button><button className="danger" aria-label={`Archive ${p.name}`} disabled={busy} onClick={()=>archive(p)}><Trash2 size={16}/> Archive</button></div></td></tr>)}
       {!loading&&filtered.length===0&&<tr><td colSpan="5" className="crud-empty">No products found.</td></tr>}
       {loading&&<tr><td colSpan="5" className="crud-empty">Loading products...</td></tr>}
     </tbody></table></div>
+    {restockProduct && <RestockDialog key={restockProduct.id} product={restockProduct}
+      onSave={saveStock} onClose={() => setRestockId(null)} />}
     {formOpen&&<div className="modal-backdrop" onMouseDown={event=>event.target===event.currentTarget&&close()}><div className="modal modal-wide crud-modal" role="dialog" aria-modal="true" aria-label={editing?'Edit product':'Add product'}><button className="icon-button modal-close" aria-label="Close form" onClick={close}><X size={20}/></button><div className="modal-icon"><PackagePlus size={25}/></div><p className="eyebrow">ADMIN PRODUCT MANAGEMENT</p><h2 className="modal-title">{editing?'Edit this book.':'Add a new book.'}</h2>
       <form className="crud-form" onSubmit={save}><label>Product name<input required minLength="2" maxLength="150" value={form.name} onChange={e=>change('name',e.target.value)} placeholder="e.g. JavaScript for Beginners"/></label><label>SKU<input required minLength="2" maxLength="50" value={form.sku} onChange={e=>change('sku',e.target.value)} placeholder="e.g. CB-021"/></label>
         <label className="wide">Description<textarea maxLength="1000" rows="3" value={form.description} onChange={e=>change('description',e.target.value)} placeholder="Describe your book or school supply"/></label>

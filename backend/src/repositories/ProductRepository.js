@@ -6,7 +6,8 @@ export class ProductRepository {
     let query = supabase.from("products")
       .select("*, categories(id,name)")
       .range(offset, offset + limit - 1)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (!includeInactive) query = query.eq("is_active", true);
     if (q) query = query.or(`name.ilike.%${q}%,description.ilike.%${q}%`);

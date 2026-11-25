@@ -9,6 +9,9 @@ export class OrderService {
     await cartRepo.clear(user.id);
     return result;
   }
+  async buyNow(user, { productId, quantity, ...input }) {
+    return repo.checkout(user.id, { ...input, items: [{ productId, quantity }] });
+  }
   async mine(userId) { return repo.mine(userId); }
   async get(userId, orderId) { return repo.getForUser(userId, orderId); }
   async all() { return repo.all(); }
