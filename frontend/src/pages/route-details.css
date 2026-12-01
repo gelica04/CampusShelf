@@ -1,0 +1,48 @@
+.detail-back {
+  display: inline-block;
+  margin-bottom: 24px;
+}
+
+.product-detail-card {
+  max-width: 360px;
+}
+
+.nav-links a {
+  color: #675765;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+  color: #b65e49;
+}
+
+.footer-col a {
+  display: block;
+  color: #e6d0d8;
+  margin-bottom: 13px;
+  font-size: 12px;
+}
+
+.footer-col a:hover {
+  color: #fff;
+}
+
+.wordmark,
+.nav-links a,
+.footer-col a,
+.sign-in,
+.cart-drawer .primary-btn,
+.product-card h3 a {
+  text-decoration: none;
+}
+
+.product-card h3 a:hover {
+  text-decoration: underline;
+}

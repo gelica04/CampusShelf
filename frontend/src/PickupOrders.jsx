@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Bell, BookOpen, CalendarDays, Check, MapPin, Package } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { api, peso } from './api'
 import './pickup-orders.css'
 
@@ -46,7 +47,7 @@ function PickupSchedule({ order }) {
   )
 }
 
-function CustomerOrder({ order }) {
+export function CustomerOrder({ order, showDetailsLink = false }) {
   const activeStage = stageIndex(order)
   const paymentStatus = order.payment_status || 'pending'
   const isReady = activeStage >= 0 && order.status === 'ready'
@@ -65,9 +66,12 @@ function CustomerOrder({ order }) {
         <strong>{peso(order.total)}</strong>
         <span className={`status-pill status-${paymentStatus}`}>Payment: {paymentStatus}</span>
         {cancelled && <span className="status-pill status-cancelled">Order cancelled</span>}
-        <a className="secondary-btn" href={`/payment/status?orderId=${encodeURIComponent(order.id)}`}>
+        {showDetailsLink && <Link className="secondary-btn" to={`/orders/${encodeURIComponent(order.id)}`}>
+          Order details
+        </Link>}
+        <Link className="secondary-btn" to={`/payment/status?orderId=${encodeURIComponent(order.id)}`}>
           Payment details
-        </a>
+        </Link>
       </div>
 
       {!cancelled && (
@@ -145,7 +149,7 @@ export function CustomerOrders({ token, onBrowse }) {
         </div>
       )}
       {orders === null && !error && <p role="status">Loading your orders…</p>}
-      {orders?.map(order => <CustomerOrder key={order.id} order={order} />)}
+      {orders?.map(order => <CustomerOrder key={order.id} order={order} showDetailsLink />)}
       {orders?.length === 0 && !error && (
         <div className="empty-state">
           <BookOpen size={36} aria-hidden="true" />

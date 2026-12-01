@@ -1,24 +1,26 @@
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1'
 
-export async function api(path, { method = 'GET', body, token } = {}) {
+export async function api(path, { method = 'GET', body, token, signal } = {}) {
   let response
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
+      signal,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     })
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error
     throw new Error('Cannot reach the backend. Start the Express server on port 5000.')
   }
 
   const result = await response.json().catch(() => null)
   if (!response.ok || result?.success === false) {
     const message = result?.error?.details?.[0]?.message || result?.message || `Request failed (${response.status})`
-    throw new Error(message)
+    throw Object.assign(new Error(message), { status: response.status })
   }
   return result?.data
 }

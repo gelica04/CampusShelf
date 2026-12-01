@@ -1,19 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AlertCircle, Check, Clock3 } from 'lucide-react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { api, peso } from './api'
 import './payment-result.css'
 
-const paths = new Set(['/payment/success', '/payment/failure', '/payment/cancel', '/payment/status'])
+export const paymentResultPaths = [
+  '/payment/success',
+  '/payment/failure',
+  '/payment/cancel',
+  '/payment/cancelled',
+  '/payment/status',
+]
 const retryable = new Set(['unpaid', 'failed', 'expired', 'cancelled'])
 const pickupFormat = new Intl.DateTimeFormat('en-PH', {
   dateStyle: 'long',
   timeStyle: 'short',
   timeZone: 'Asia/Manila',
 })
-
-export function isPaymentResultPath(pathname) {
-  return paths.has(pathname.replace(/\/$/, ''))
-}
 
 function canRetry(order) {
   return order?.status === 'pending' && retryable.has(order.payment_status)
@@ -69,8 +72,10 @@ function describeOrder(order, returnedFromCancel) {
 }
 
 export default function PaymentResult({ token, onSignIn, onOrders, onHome }) {
-  const orderId = new URLSearchParams(window.location.search).get('orderId')?.trim()
-  const returnedFromCancel = /^\/payment\/cancel\/?$/.test(window.location.pathname)
+  const [searchParams] = useSearchParams()
+  const { pathname } = useLocation()
+  const orderId = searchParams.get('orderId')?.trim()
+  const returnedFromCancel = /^\/payment\/(cancel|cancelled)\/?$/i.test(pathname)
   const orderPath = orderId ? `/orders/${encodeURIComponent(orderId)}` : null
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(Boolean(orderPath && token))
