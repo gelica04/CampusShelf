@@ -71,6 +71,21 @@ function describeOrder(order, returnedFromCancel) {
   }
 }
 
+async function verifyMayaOrder(order, token, signal) {
+  const verified = await api(`/payments/maya/verify/${encodeURIComponent(order.id)}`, {
+    method: 'POST', token, signal,
+  })
+  if (verified?.id !== order.id || !verified.payment_status || !verified.status) {
+    throw new Error('Verified payment status is unavailable.')
+  }
+  return {
+    ...order,
+    payment_status: verified.payment_status,
+    status: verified.status,
+    paid_at: verified.paid_at,
+  }
+}
+
 export default function PaymentResult({ token, onSignIn, onOrders, onHome }) {
   const [searchParams] = useSearchParams()
   const { pathname } = useLocation()
@@ -83,12 +98,13 @@ export default function PaymentResult({ token, onSignIn, onOrders, onHome }) {
   const [retryError, setRetryError] = useState('')
   const [retrying, setRetrying] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const manualCheck = useRef(null)
   const openingCheckout = useRef(false)
 
   useEffect(() => {
     if (!token || !orderPath || retrying) return
 
-    let active = true
+    const controller = new AbortController()
     let timer
     async function check(attempt = 0) {
       if (attempt === 0) {
@@ -96,28 +112,49 @@ export default function PaymentResult({ token, onSignIn, onOrders, onHome }) {
         setReadError('')
       }
       try {
-        const current = await api(orderPath, { token })
-        if (!current || current.id !== orderId) throw new Error('Order details are unavailable.')
-        if (!active) return
+        let current = await api(orderPath, { token, signal: controller.signal })
+        if (current?.id !== orderId) throw new Error('Order details are unavailable.')
+        if (controller.signal.aborted) return
+
+        const requested = attempt === 0 ? manualCheck.current : null
+        if (requested) manualCheck.current = null
+        if (requested?.orderId === orderId && requested.token === token &&
+            current.payment_provider === 'maya' && current.payment_status === 'pending') {
+          try {
+            current = await verifyMayaOrder(current, token, controller.signal)
+          } catch (error) {
+            if (!controller.signal.aborted) {
+              setRetryError(error.message || 'Could not verify this Maya payment.')
+            }
+          }
+        }
+
+        if (controller.signal.aborted) return
         setOrder(current)
         if (current.status === 'pending' && current.payment_status === 'pending' && attempt < 5) {
           timer = setTimeout(() => check(attempt + 1), 3000)
         }
       } catch (error) {
-        if (active) {
+        if (!controller.signal.aborted) {
           setOrder(null)
           setReadError(error.message || 'Could not check your payment.')
         }
       } finally {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
     check()
     return () => {
-      active = false
+      controller.abort()
       clearTimeout(timer)
     }
   }, [orderId, orderPath, refresh, retrying, token])
+
+  function checkAgain() {
+    setRetryError('')
+    manualCheck.current = { orderId, token }
+    setRefresh(value => value + 1)
+  }
 
   async function retryPayment() {
     if (openingCheckout.current || !token || !orderPath || !canRetry(order)) return
@@ -192,7 +229,7 @@ export default function PaymentResult({ token, onSignIn, onOrders, onHome }) {
           )}
           {orderPath && token && order?.payment_status !== 'paid' && (
             <button className="secondary-btn" type="button" disabled={loading || retrying}
-              onClick={() => { setRetryError(''); setRefresh(value => value + 1) }}>
+              onClick={checkAgain}>
               Check Again
             </button>
           )}
